@@ -1,0 +1,30 @@
+{
+  "recommendations": [
+    "weixu.wx-vsce-wgsl-shader",
+    "slevesque.shader",
+    "kiui.mesh-viewer",
+    "bradlc.vscode-tailwindcss",
+    "formulahendry.auto-rename-tag",
+    "simonsiefke.svg-preview",
+    "naumovs.color-highlight",
+    "pranaygp.vscode-css-peek",
+    "deque-systems.vscode-axe-linter",
+    "wix.vscode-import-cost",
+    "christian-kohler.npm-intellisense",
+    "dsznajder.es7-react-js-snippets",
+    "Prisma.prisma",
+    "yoavbls.pretty-ts-errors",
+    "ms-azuretools.vscode-containers",
+    "jaytankdev.readywait",
+    "mtxr.sqltools",
+    "mtxr.sqltools-driver-pg",
+    "firsttris.vscode-jest-runner",
+    "rangav.vscode-thunder-client",
+    "vscode-restclient.restclient",
+    "dbaeumer.vscode-eslint",
+    "esbenp.prettier-vscode",
+    "usernamehw.errorlens",
+    "aaron-bond.better-comments",
+    "mhutchie.git-graph"
+  ]
+}
