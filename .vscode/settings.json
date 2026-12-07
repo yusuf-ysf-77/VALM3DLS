@@ -6,5 +6,6 @@
       "changeProcessCWD": true
     }
   ],
-  "tailwindCSS.experimental.configFile": "frontend/src/app/globals.css"
+  "tailwindCSS.experimental.configFile": "frontend/src/app/globals.css",
+  "prisma.pinToPrisma6": true
 }

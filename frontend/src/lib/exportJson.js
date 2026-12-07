@@ -1,19 +1,26 @@
 /**
- * VALMEDLS — Export Validation Report to Structured JSON
+ * VALMEDLS — Bilingual JSON Report Export (ID | EN)
  */
 
 import { generateOverallSummaryParagraph } from "./diagnosticSummary";
+import { localizeDefect, localizeTraceLog } from "./i18n/ruleTranslationsEn";
 
-export function exportSessionToJson(session) {
+export function exportSessionToJson(session, lang = "id") {
   if (!session || typeof window === "undefined") return;
 
-  const overallExplanation = generateOverallSummaryParagraph(session);
+  const overallExplanation = generateOverallSummaryParagraph(session, lang);
+  const localizedDefects = (session.defects || []).map((d) => localizeDefect(d, lang));
+  const localizedTraces = (session.traceLogs || []).map((t) => localizeTraceLog(t, lang));
 
   const payload = {
     application: "VALMEDLS",
-    fullName: "VALMEDLS — Sistem Validasi Aset 3D Lintas-Software (Forward Chaining)",
+    language: lang,
+    fullName:
+      lang === "en"
+        ? "VALMEDLS — Cross-Software 3D Asset Validation System (Forward Chaining)"
+        : "VALMEDLS — Sistem Validasi Aset 3D Lintas-Software (Forward Chaining)",
     exportedAt: new Date().toISOString(),
-    schemaVersion: "1.0.0",
+    schemaVersion: "1.1.0",
     overallExplanation,
     session: {
       id: session.id,
@@ -29,14 +36,14 @@ export function exportSessionToJson(session) {
       metricsJson: session.metricsJson,
     },
     summary: {
-      totalDefects: session.defects?.length || 0,
-      criticalCount: (session.defects || []).filter((d) => d.severity === "CRITICAL").length,
-      warningCount: (session.defects || []).filter((d) => d.severity === "WARNING").length,
-      infoCount: (session.defects || []).filter((d) => d.severity === "INFO").length,
-      totalInferenceCycles: session.traceLogs?.length || 0,
+      totalDefects: localizedDefects.length,
+      criticalCount: localizedDefects.filter((d) => d.severity === "CRITICAL").length,
+      warningCount: localizedDefects.filter((d) => d.severity === "WARNING").length,
+      infoCount: localizedDefects.filter((d) => d.severity === "INFO").length,
+      totalInferenceCycles: localizedTraces.length,
     },
-    defects: session.defects || [],
-    inferenceTraceLogs: session.traceLogs || [],
+    defects: localizedDefects,
+    inferenceTraceLogs: localizedTraces,
   };
 
   const blob = new Blob([JSON.stringify(payload, null, 2)], {
@@ -48,7 +55,7 @@ export function exportSessionToJson(session) {
     .replace(/\.[^.]+$/, "");
   const link = document.createElement("a");
   link.href = url;
-  link.download = `VALMEDLS_Report_${safeName}_${session.overallStatus}.json`;
+  link.download = `VALMEDLS_Report_${safeName}_${session.overallStatus}_${lang.toUpperCase()}.json`;
   document.body.appendChild(link);
   link.click();
   document.body.removeChild(link);

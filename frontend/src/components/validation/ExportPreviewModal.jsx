@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef } from "react";
+import Image from "next/image";
 import { createPortal } from "react-dom";
 import { animate, splitText, stagger } from "animejs";
 import { useLenisControl } from "@/components/common/SmoothScrollProvider";
@@ -9,8 +10,10 @@ import { exportSessionToPdf } from "@/lib/exportPdf";
 import { generateOverallSummaryParagraph } from "@/lib/diagnosticSummary";
 import ValmedlsWordmark from "@/components/common/ValmedlsWordmark";
 import { ButtonArrow } from "@/components/common/DossierMarks";
+import { useLanguage } from "@/lib/i18n/LanguageContext";
 
 export default function ExportPreviewModal({ session, open, onClose }) {
+  const { lang, t } = useLanguage();
   const { stopLenis, startLenis } = useLenisControl();
   const backdropRef = useRef(null);
   const panelRef = useRef(null);
@@ -33,11 +36,7 @@ export default function ExportPreviewModal({ session, open, onClose }) {
     }
 
     closingRef.current = true;
-    animate(backdrop, {
-      opacity: [1, 0],
-      duration: 240,
-      ease: "outQuad",
-    });
+    animate(backdrop, { opacity: [1, 0], duration: 240, ease: "outQuad" });
     animate(panel, {
       opacity: [1, 0],
       translateY: [0, 22],
@@ -54,8 +53,6 @@ export default function ExportPreviewModal({ session, open, onClose }) {
   useEffect(() => {
     if (!open || typeof window === "undefined") return undefined;
     closingRef.current = false;
-
-    // Pause Lenis smooth scrolling WITHOUT causing root overflow:clip layout/scroll jump
     stopLenis();
 
     const preventBgWheel = (e) => {
@@ -63,7 +60,6 @@ export default function ExportPreviewModal({ session, open, onClose }) {
         e.preventDefault();
       }
     };
-
     const onKeyDown = (e) => {
       if (e.key === "Escape") handleAnimatedClose();
     };
@@ -71,35 +67,19 @@ export default function ExportPreviewModal({ session, open, onClose }) {
     window.addEventListener("wheel", preventBgWheel, { passive: false });
     window.addEventListener("keydown", onKeyDown);
 
-    // Smooth Anime.js dossier entrance animation + slow 1-by-1 modal title reveal
     let titleSplitter = null;
-    const prefersReduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    if (!prefersReduced) {
+    if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
       if (backdropRef.current) {
-        animate(backdropRef.current, {
-          opacity: [0, 1],
-          duration: 340,
-          ease: "outQuad",
-        });
+        animate(backdropRef.current, { opacity: [0, 1], duration: 300, ease: "outQuad" });
       }
       if (panelRef.current) {
         animate(panelRef.current, {
           opacity: [0, 1],
-          translateY: [32, 0],
-          scale: [0.955, 1],
-          duration: 480,
+          translateY: [30, 0],
+          scale: [0.96, 1],
+          duration: 440,
           ease: "outExpo",
         });
-        const innerItems = panelRef.current.querySelectorAll("[data-modal-stagger]");
-        if (innerItems.length) {
-          animate(innerItems, {
-            opacity: [0, 1],
-            translateY: [14, 0],
-            duration: 420,
-            delay: stagger(65, { start: 110 }),
-            ease: "outExpo",
-          });
-        }
       }
       if (titleRef.current) {
         try {
@@ -108,8 +88,8 @@ export default function ExportPreviewModal({ session, open, onClose }) {
             animate(titleSplitter.chars, {
               opacity: [0, 1],
               translateY: [18, 0],
-              duration: 840,
-              delay: stagger(36, { start: 160 }),
+              duration: 760,
+              delay: stagger(32, { start: 120 }),
               ease: "outExpo",
             });
           }
@@ -123,7 +103,7 @@ export default function ExportPreviewModal({ session, open, onClose }) {
       try {
         titleSplitter?.revert?.();
       } catch {
-        // Ignore cleanup mismatch
+        // Ignore
       }
       window.removeEventListener("wheel", preventBgWheel);
       window.removeEventListener("keydown", onKeyDown);
@@ -135,9 +115,10 @@ export default function ExportPreviewModal({ session, open, onClose }) {
 
   const defects = session.defects || [];
   const traceLogs = session.traceLogs || [];
-  const overallParagraph = generateOverallSummaryParagraph(session);
+  const overallParagraph = generateOverallSummaryParagraph(session, lang);
   const criticalCount = defects.filter((d) => d.severity === "CRITICAL").length;
   const warningCount = defects.filter((d) => d.severity === "WARNING").length;
+  const locale = lang === "en" ? "en-US" : "id-ID";
 
   return createPortal(
     <div
@@ -156,26 +137,23 @@ export default function ExportPreviewModal({ session, open, onClose }) {
         data-lenis-prevent
         className="dossier-frame flex max-h-[88vh] w-full max-w-3xl flex-col bg-[#111214]/92 text-[#f7f7f1] shadow-2xl backdrop-blur-xl"
       >
-        <div
-          data-modal-stagger
-          className="flex items-center justify-between gap-3 border-b border-[#0a0a0a] bg-[#c7ff2e] px-6 py-4 text-[#0a0a0a]"
-        >
+        <div className="flex items-center justify-between gap-3 border-b border-[#0a0a0a] bg-[#c7ff2e] px-6 py-4 text-[#0a0a0a]">
           <div className="min-w-0">
             <p className="font-mono text-[10px] font-bold uppercase tracking-widest text-[#0a0a0a]/75">
-              VALMEDLS // EKSPOR LAPORAN FORWARD CHAINING
+              {t.report.exportModalEyebrow}
             </p>
             <h2
               ref={titleRef}
               id="export-modal-title"
               className="font-display truncate text-2xl font-extrabold uppercase tracking-[0.03em]"
             >
-              Pratinjau Laporan ({session.fileName})
+              {t.report.exportModalTitle} ({session.fileName})
             </h2>
           </div>
           <button
             type="button"
             onClick={handleAnimatedClose}
-            aria-label="Tutup modal ekspor"
+            aria-label="Close export modal"
             className="btn-tactile btn-obsidian shrink-0 px-3 py-1.5 font-mono text-xs font-bold"
           >
             ESC
@@ -183,33 +161,17 @@ export default function ExportPreviewModal({ session, open, onClose }) {
         </div>
 
         <div data-modal-scroll data-lenis-prevent className="overflow-y-auto overscroll-contain p-6">
-          <div
-            data-modal-stagger
-            className="border border-[#c9d0d6]/30 bg-[#f7f7f1] p-6 text-[#0a0a0a]"
-          >
+          <div className="border border-[#c9d0d6]/30 bg-[#f7f7f1] p-6 text-[#0a0a0a]">
             <div className="flex flex-wrap items-start justify-between gap-3 border-b-2 border-[#0a0a0a] pb-3.5">
               <div>
                 <div className="inline-flex items-center gap-2 bg-[#0a0a0a] px-3 py-1.5 text-[#f7f7f1]">
-                  <span className="flex h-5 w-5 items-center justify-center bg-[#c7ff2e] text-[#0a0a0a]">
-                    <svg
-                      width="11"
-                      height="11"
-                      viewBox="0 0 16 16"
-                      fill="none"
-                      aria-hidden="true"
-                    >
-                      <path
-                        d="M8 1.5L14 5V11L8 14.5L2 11V5L8 1.5Z"
-                        stroke="currentColor"
-                        strokeWidth="1.8"
-                      />
-                      <path
-                        d="M2 5L8 8.5L14 5M8 8.5V14.5"
-                        stroke="currentColor"
-                        strokeWidth="1.8"
-                      />
-                    </svg>
-                  </span>
+                  <Image
+                    src="/logo.png"
+                    alt="VALMEDLS Logo"
+                    width={22}
+                    height={22}
+                    className="h-5.5 w-5.5 shrink-0 object-cover"
+                  />
                   <ValmedlsWordmark
                     className="font-display text-xl font-extrabold uppercase leading-none tracking-[0.18em] text-[#f7f7f1]"
                     mirrorClassName="text-[#c7ff2e]"
@@ -217,7 +179,9 @@ export default function ExportPreviewModal({ session, open, onClose }) {
                   />
                 </div>
                 <p className="mt-2 text-[11px] text-[#3b3e45]">
-                  Laporan Validasi Aset 3D Lintas-Software — Forward Chaining (65 Aturan)
+                  {lang === "en"
+                    ? "Cross-Software 3D Asset Validation Report — Forward Chaining (65 Rules)"
+                    : "Laporan Validasi Aset 3D Lintas-Software — Forward Chaining (65 Aturan)"}
                 </p>
               </div>
               <div className="text-right">
@@ -238,28 +202,36 @@ export default function ExportPreviewModal({ session, open, onClose }) {
 
             <div className="mt-4 border-l-4 border-[#0a0a0a] bg-white p-3.5 text-xs leading-relaxed text-[#0a0a0a]">
               <strong className="mb-1 block font-mono text-[10px] uppercase tracking-wider text-[#6f7780]">
-                Ringkasan Eksekutif Validasi
+                {t.report.exportExecSummary}
               </strong>
               {overallParagraph}
             </div>
 
             <div className="mt-4 grid grid-cols-2 gap-3 bg-white p-3.5 font-mono text-[11px] sm:grid-cols-4">
               <div className="min-w-0">
-                <span className="block text-[9px] uppercase text-[#6f7780]">Berkas</span>
+                <span className="block text-[9px] uppercase text-[#6f7780]">
+                  {lang === "en" ? "File" : "Berkas"}
+                </span>
                 <strong className="break-all">{session.fileName}</strong>
               </div>
               <div className="min-w-0">
-                <span className="block text-[9px] uppercase text-[#6f7780]">Rute</span>
+                <span className="block text-[9px] uppercase text-[#6f7780]">
+                  {lang === "en" ? "Route" : "Rute"}
+                </span>
                 <strong className="break-all">
                   {session.profile?.code || session.profileCode}
                 </strong>
               </div>
               <div>
-                <span className="block text-[9px] uppercase text-[#6f7780]">Segitiga</span>
-                <strong>{session.triangleCount?.toLocaleString("id-ID")}</strong>
+                <span className="block text-[9px] uppercase text-[#6f7780]">
+                  {t.report.triangles}
+                </span>
+                <strong>{session.triangleCount?.toLocaleString(locale)}</strong>
               </div>
               <div>
-                <span className="block text-[9px] uppercase text-[#6f7780]">Temuan</span>
+                <span className="block text-[9px] uppercase text-[#6f7780]">
+                  {lang === "en" ? "Findings" : "Temuan"}
+                </span>
                 <strong>
                   {criticalCount}C · {warningCount}W · {traceLogs.length} Step
                 </strong>
@@ -268,23 +240,20 @@ export default function ExportPreviewModal({ session, open, onClose }) {
           </div>
         </div>
 
-        <div
-          data-modal-stagger
-          className="flex flex-wrap items-center justify-end gap-2.5 border-t border-[#c9d0d6]/16 bg-[#17191d]/85 px-6 py-4 backdrop-blur-md"
-        >
+        <div className="flex flex-wrap items-center justify-end gap-2.5 border-t border-[#c9d0d6]/16 bg-[#17191d]/85 px-6 py-4 backdrop-blur-md">
           <button
             type="button"
-            onClick={() => exportSessionToJson(session)}
+            onClick={() => exportSessionToJson(session, lang)}
             className="btn-tactile btn-outline px-5 py-2 font-display text-sm font-bold uppercase tracking-widest"
           >
-            Unduh JSON
+            {t.report.downloadJson}
           </button>
           <button
             type="button"
-            onClick={() => exportSessionToPdf(session)}
+            onClick={() => exportSessionToPdf(session, lang)}
             className="btn-tactile btn-lime px-6 py-2 font-display text-sm font-extrabold uppercase tracking-widest"
           >
-            <span>Cetak / Simpan PDF</span>
+            <span>{t.report.printPdf}</span>
             <ButtonArrow size={17} />
           </button>
         </div>

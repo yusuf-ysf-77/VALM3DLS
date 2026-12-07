@@ -3,6 +3,8 @@ import "./globals.css";
 import SmoothScrollProvider from "@/components/common/SmoothScrollProvider";
 import Navbar from "@/components/common/Navbar";
 import ScrollToTopButton from "@/components/common/ScrollToTopButton";
+import { LanguageProvider } from "@/lib/i18n/LanguageContext";
+import { AuthProvider } from "@/lib/authContext";
 
 export const metadata = {
   title: {
@@ -35,13 +37,17 @@ export default function RootLayout({ children }) {
         suppressHydrationWarning
         className="min-h-full bg-background text-foreground selection:bg-[#c7ff2e] selection:text-[#0a0a0a]"
       >
-        <SmoothScrollProvider>
-          <Suspense fallback={<div className="fixed left-0 right-0 top-0 z-50 h-16" />}>
-            <Navbar />
-          </Suspense>
-          <div className="min-h-screen">{children}</div>
-          <ScrollToTopButton />
-        </SmoothScrollProvider>
+        <LanguageProvider>
+          <AuthProvider>
+            <SmoothScrollProvider>
+              <Suspense fallback={<div className="fixed left-0 right-0 top-0 z-50 h-16" />}>
+                <Navbar />
+              </Suspense>
+              <div className="min-h-screen">{children}</div>
+              <ScrollToTopButton />
+            </SmoothScrollProvider>
+          </AuthProvider>
+        </LanguageProvider>
       </body>
     </html>
   );

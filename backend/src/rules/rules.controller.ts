@@ -7,12 +7,9 @@ import {
   Patch,
   Post,
   Query,
-  Req,
   UseGuards,
 } from '@nestjs/common';
-import { JwtAuthGuard } from '../auth/jwt-auth.guard';
-import { Roles } from '../auth/roles.decorator';
-import { RolesGuard } from '../auth/roles.guard';
+import { AdminOriginGuard } from '../auth/admin-origin.guard';
 import { CreateRuleDto, UpdateRuleDto } from './dto/rule.dto';
 import { FindRulesQuery, RulesService } from './rules.service';
 
@@ -26,40 +23,26 @@ export class RulesController {
   }
 
   @Post()
-  @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles('ADMIN')
-  create(
-    @Body() dto: CreateRuleDto,
-    @Req() req: { user?: { id: string } },
-  ) {
-    return this.rulesService.create(dto, req.user?.id);
+  @UseGuards(AdminOriginGuard)
+  create(@Body() dto: CreateRuleDto) {
+    return this.rulesService.create(dto);
   }
 
   @Post('reset-seed')
-  @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles('ADMIN')
-  resetSeed(@Req() req: { user?: { id: string } }) {
-    return this.rulesService.resetToSeed(req.user?.id);
+  @UseGuards(AdminOriginGuard)
+  resetSeed() {
+    return this.rulesService.resetToSeed();
   }
 
   @Patch(':id')
-  @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles('ADMIN')
-  update(
-    @Param('id') id: string,
-    @Body() dto: UpdateRuleDto,
-    @Req() req: { user?: { id: string } },
-  ) {
-    return this.rulesService.update(id, dto, req.user?.id);
+  @UseGuards(AdminOriginGuard)
+  update(@Param('id') id: string, @Body() dto: UpdateRuleDto) {
+    return this.rulesService.update(id, dto);
   }
 
   @Delete(':id')
-  @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles('ADMIN')
-  remove(
-    @Param('id') id: string,
-    @Req() req: { user?: { id: string } },
-  ) {
-    return this.rulesService.remove(id, req.user?.id);
+  @UseGuards(AdminOriginGuard)
+  remove(@Param('id') id: string) {
+    return this.rulesService.remove(id);
   }
 }

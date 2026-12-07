@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
+import Image from "next/image";
 import Link from "next/link";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
@@ -9,76 +10,11 @@ import { animate, splitText, stagger } from "animejs";
 import ParticleMorphCanvas from "./ParticleMorphCanvas";
 import DossierBarcode from "@/components/common/DossierBarcode";
 import ValmedlsWordmark from "@/components/common/ValmedlsWordmark";
-import { ButtonArrow } from "@/components/common/DossierMarks";
+import { ButtonArrow, RouteArrowText } from "@/components/common/DossierMarks";
 import { SOFTWARE_PROFILES } from "@/mock/mockData";
+import { useLanguage } from "@/lib/i18n/LanguageContext";
 
 gsap.registerPlugin(ScrollTrigger, useGSAP);
-
-const SCOPE_COLUMNS = [
-  {
-    idx: "01",
-    target: 4,
-    pad: true,
-    unit: "RUTE BOLAK-BALIK",
-    title: "Pipeline Terkunci",
-    desc: "Validasi dua arah penuh untuk Blender ↔ Unreal Engine 5 dan Blender ↔ Unity.",
-    tags: ["BLENDER ↔ UE5", "BLENDER ↔ UNITY", "KONVENSI OTOMATIS"],
-  },
-  {
-    idx: "02",
-    target: 3,
-    pad: true,
-    unit: "FORMAT PERTUKARAN",
-    title: "Standar Industri",
-    desc: "Mendukung .glb/.gltf (ISO 12113), .fbx, dan .obj hingga 100 MB dengan 65 aturan pakar.",
-    tags: [".GLB / .GLTF", ".FBX / .OBJ", "TOLAK .BLEND"],
-  },
-  {
-    idx: "03",
-    target: 5,
-    pad: true,
-    unit: "DOMAIN PARAMETER",
-    title: "Audit Menyeluruh",
-    desc: "Mencakup Geometri, Skala, Koordinat UV Lightmap, Material PBR, dan Rigging.",
-    tags: ["GEOMETRY · SCALE", "UV · MATERIAL", "RIGGING"],
-  },
-  {
-    idx: "04",
-    target: 65,
-    pad: false,
-    unit: "ATURAN PRODUKSI",
-    title: "Forward Chaining",
-    desc: "55 aturan fakta awal, 5 fakta antara berantai, dan 5 agregasi keputusan akhir.",
-    tags: ["55 TIER 1", "5 TIER 2", "5 TIER 3"],
-  },
-];
-
-const ENGINE_CARDS = [
-  {
-    idx: "01",
-    tag: "INFERENSI",
-    title: "Match-Resolve-Act",
-    desc: "Siklus sistem pakar murni membaca aturan JSONB dengan Refraction, Salience, dan Specificity.",
-  },
-  {
-    idx: "02",
-    tag: "3D VIEWPORT",
-    title: "Penanda Cacat Visual",
-    desc: "Pratinjau Three.js dengan sorotan tepi Non-Manifold, Normal Terbalik, dan Bounding Box Skala.",
-  },
-  {
-    idx: "03",
-    tag: "STABILITAS V8",
-    title: "Mode Cepat >500K Tris",
-    desc: "Nonaktifkan pratinjau 3D otomatis pada aset > 500.000 segitiga demi menjaga memori peramban.",
-  },
-  {
-    idx: "04",
-    tag: "AUDIT & EKSPOR",
-    title: "Trace Log + PDF/JSON",
-    desc: "Rekaman jejak inferensi transparan lengkap dengan ringkasan 1 paragraf dan panduan perbaikan.",
-  },
-];
 
 const MARQUEE_TOKENS = [
   "VALMEDLS",
@@ -87,11 +23,12 @@ const MARQUEE_TOKENS = [
   "65 FORWARD CHAINING RULES",
   ".GLB · .GLTF · .FBX · .OBJ",
   "MATCH · RESOLVE · ACT",
-  "EXPLANATION FACILITY",
+  "BLENDER-STYLE 3D VIEWPORT",
   "AUTO FAST MODE > 500K TRIS",
 ];
 
 export default function LandingExperience() {
+  const { lang, t } = useLanguage();
   const containerRef = useRef(null);
   const heroTopBarRef = useRef(null);
   const heroTopLineRef = useRef(null);
@@ -103,14 +40,13 @@ export default function LandingExperience() {
   const heroScrollCueRef = useRef(null);
   const scrollProgressRef = useRef(0);
 
-  // Synchronized Cinematic Opening Choreography (WebGL Supernova Assembly + GSAP Timeline + Anime.js v5)
+  // Synchronized Cinematic Opening Choreography (WebGL Supernova Assembly + GSAP Timeline + Anime.js)
   useEffect(() => {
     if (typeof window === "undefined") return undefined;
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return undefined;
 
     const tl = gsap.timeline({ defaults: { ease: "power4.out" } });
 
-    // 1. Center-out architectural hairline sweep + top telemetry lock-in
     if (heroTopLineRef.current) {
       tl.fromTo(
         heroTopLineRef.current,
@@ -133,9 +69,7 @@ export default function LandingExperience() {
       }
     }
 
-    // 2. Masked 3D Display Typography Reveal (VALM∃DLS / 3D ASSET / VALIDATOR.)
     let splitter = null;
-    let paraSplitter = null;
     const titleEl = heroTitleRef.current;
     if (titleEl) {
       try {
@@ -155,7 +89,6 @@ export default function LandingExperience() {
       }
     }
 
-    // 3. Single razor-sharp Acid-Lime calibration scanline sweeping once as 3D orb locks into focus
     if (heroScanRef.current) {
       tl.fromTo(
         heroScanRef.current,
@@ -169,26 +102,17 @@ export default function LandingExperience() {
       );
     }
 
-    // 4. Word-by-word lead paragraph with gentle optical focus-in
+    // Smooth optical focus-in on lead paragraph (keeps React bilingual nodes untouched)
     const paraEl = heroParaRef.current;
     if (paraEl) {
-      try {
-        paraSplitter = splitText(paraEl, { words: true });
-        if (paraSplitter?.words?.length) {
-          animate(paraSplitter.words, {
-            opacity: [0, 1],
-            translateY: [20, 0],
-            duration: 780,
-            delay: stagger(28, { start: 460 }),
-            ease: "outExpo",
-          });
-        }
-      } catch {
-        // Fallback cleanly
-      }
+      tl.fromTo(
+        paraEl,
+        { opacity: 0, y: 20 },
+        { opacity: 1, y: 0, duration: 0.85, ease: "power3.out" },
+        0.44
+      );
     }
 
-    // 5. Crisp staggered CTA elevation + corner reticle lock
     const subEl = heroSubRef.current;
     if (subEl) {
       const reticles = subEl.querySelectorAll("[data-hero-reticle]");
@@ -213,7 +137,6 @@ export default function LandingExperience() {
       }
     }
 
-    // 6. Bottom 4-column telemetry strip + subtle scroll-cue reveal
     if (heroBottomStripRef.current) {
       const stripCells = heroBottomStripRef.current.querySelectorAll("[data-hero-strip]");
       if (stripCells.length) {
@@ -243,20 +166,70 @@ export default function LandingExperience() {
       } catch {
         // Ignore cleanup mismatch
       }
-      try {
-        paraSplitter?.revert?.();
-      } catch {
-        // Ignore cleanup mismatch
-      }
     };
   }, []);
+
+  // Dedicated 1-by-1 character reveal for Stage 02-05 headings (never reverts onComplete — zero kerning snap!)
+  useEffect(() => {
+    const container = containerRef.current;
+    if (!container || typeof window === "undefined") return undefined;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return undefined;
+
+    const triggers = [];
+    const scrollSplitters = [];
+
+    const els = Array.from(container.querySelectorAll("[data-landing-chars]"));
+    els.forEach((el) => {
+      try {
+        const sp = splitText(el, { chars: true });
+        if (!sp?.chars?.length) return;
+        scrollSplitters.push(sp);
+        gsap.set(sp.chars, { opacity: 0, y: 28 });
+
+        const play = () => {
+          animate(sp.chars, {
+            opacity: [0, 1],
+            translateY: [28, 0],
+            duration: 880,
+            delay: stagger(32),
+            ease: "outExpo",
+          });
+        };
+
+        const rect = el.getBoundingClientRect();
+        if (rect.top < window.innerHeight * 0.92 && rect.bottom > 0) {
+          play();
+        } else {
+          const st = ScrollTrigger.create({
+            trigger: el,
+            start: "top 88%",
+            once: true,
+            onEnter: play,
+          });
+          triggers.push(st);
+        }
+      } catch {
+        // Safe fallback
+      }
+    });
+
+    return () => {
+      triggers.forEach((st) => st.kill());
+      scrollSplitters.forEach((sp) => {
+        try {
+          sp?.revert?.();
+        } catch {
+          // Ignore cleanup mismatch
+        }
+      });
+    };
+  }, [lang]);
 
   useGSAP(
     () => {
       const container = containerRef.current;
       if (!container) return undefined;
 
-      // Always reset scroll progress to Stage 01 on mount/re-entry before creating ScrollTrigger
       scrollProgressRef.current = 0;
 
       // Master ScrollTrigger driving 5 volumetric 3D stardust sculpture stages (0 -> 4)
@@ -276,61 +249,26 @@ export default function LandingExperience() {
       const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
       if (reduced) return undefined;
 
-      const scrollSplitters = [];
-
-      // 1-by-1 character reveal for Stage 02–05 section headings on scroll
-      gsap.utils.toArray("[data-landing-chars]").forEach((el) => {
-        try {
-          const sp = splitText(el, { chars: true });
-          if (!sp?.chars?.length) return;
-          scrollSplitters.push(sp);
-          gsap.set(sp.chars, { opacity: 0, y: 28 });
-          ScrollTrigger.create({
-            trigger: el,
-            start: "top 88%",
-            once: true,
-            onEnter: () => {
-              animate(sp.chars, {
-                opacity: [0, 1],
-                translateY: [28, 0],
-                duration: 880,
-                delay: stagger(32),
-                ease: "outExpo",
-              });
-            },
-          });
-        } catch {
-          // Safe fallback
-        }
-      });
-
-      // 1-by-1 word reveal for Stage 02–05 lead descriptions on scroll
+      // Smooth reveal for lead descriptions (preserves React bilingual updates cleanly)
       gsap.utils.toArray("[data-landing-words]").forEach((el) => {
-        try {
-          const sp = splitText(el, { words: true });
-          if (!sp?.words?.length) return;
-          scrollSplitters.push(sp);
-          gsap.set(sp.words, { opacity: 0, y: 18 });
-          ScrollTrigger.create({
-            trigger: el,
-            start: "top 88%",
-            once: true,
-            onEnter: () => {
-              animate(sp.words, {
-                opacity: [0, 1],
-                translateY: [18, 0],
-                duration: 760,
-                delay: stagger(34, { start: 180 }),
-                ease: "outExpo",
-              });
+        gsap.fromTo(
+          el,
+          { opacity: 0, y: 20 },
+          {
+            opacity: 1,
+            y: 0,
+            duration: 0.9,
+            ease: "power3.out",
+            clearProps: "transform",
+            scrollTrigger: {
+              trigger: el,
+              start: "top 88%",
+              once: true,
             },
-          });
-        } catch {
-          // Safe fallback
-        }
+          }
+        );
       });
 
-      // Slower, deliberate architectural line sweeps
       gsap.utils.toArray(".arch-line-draw").forEach((line) => {
         gsap.fromTo(
           line,
@@ -349,7 +287,6 @@ export default function LandingExperience() {
         );
       });
 
-      // Slower single-block entrances (marquee, Acid-Lime banner, distribution bar)
       gsap.utils.toArray(".arch-reveal-single").forEach((block) => {
         gsap.fromTo(
           block,
@@ -369,7 +306,6 @@ export default function LandingExperience() {
         );
       });
 
-      // Footer deliberate entrance
       gsap.utils.toArray(".arch-reveal-footer").forEach((footerEl) => {
         gsap.fromTo(
           footerEl,
@@ -389,7 +325,6 @@ export default function LandingExperience() {
         );
       });
 
-      // Deliberately paced staggered grid reveals so every card arrival is clearly visible
       gsap.utils.toArray(".arch-stagger-group").forEach((group) => {
         const cards = group.querySelectorAll(".arch-stagger-item");
         if (!cards.length) return;
@@ -412,7 +347,6 @@ export default function LandingExperience() {
         );
       });
 
-      // Slower animated numeric counters (04, 03, 05, 65)
       gsap.utils.toArray(".count-up-num").forEach((el) => {
         const targetVal = Number(el.getAttribute("data-target") || 0);
         const padZero = el.getAttribute("data-pad") === "true";
@@ -433,7 +367,6 @@ export default function LandingExperience() {
         });
       });
 
-      // Slower segmented distribution bar
       gsap.utils.toArray(".seg-bar-anim").forEach((bar) => {
         gsap.fromTo(
           bar,
@@ -454,20 +387,13 @@ export default function LandingExperience() {
 
       return () => {
         scrollProgressRef.current = 0;
-        scrollSplitters.forEach((sp) => {
-          try {
-            sp?.revert?.();
-          } catch {
-            // Ignore cleanup mismatch
-          }
-        });
       };
     },
     { scope: containerRef }
   );
 
   return (
-    <div ref={containerRef} className="relative text-(--ink-primary)">
+    <div ref={containerRef} className="relative text-foreground">
       {/* 24K MeshSurfaceSampler Volumetric Stardust + Nebula Shatter Transitions + 360° 3D Starfield */}
       <ParticleMorphCanvas
         scrollProgressRef={scrollProgressRef}
@@ -479,19 +405,18 @@ export default function LandingExperience() {
             STAGE 01 — SYMMETRICAL ARCHITECTURAL HERO
            ================================================================ */}
         <section className="flex min-h-screen flex-col justify-between border-b border-(--border-soft) px-4 pb-8 pt-24 sm:px-8">
-          {/* Top Symmetrical Telemetry Header with Opening Calibration Line */}
           <div
             ref={heroTopBarRef}
             className="relative mx-auto grid w-full max-w-7xl grid-cols-1 gap-2 border-b border-(--border-soft) pb-4 text-center font-mono text-[11px] uppercase tracking-[0.18em] text-(--ink-secondary) sm:grid-cols-3"
           >
             <span data-hero-top className="sm:text-left">
-              SISTEM PAKAR VALIDASI 3D
+              {t.landing.stage1Left}
             </span>
             <span data-hero-top className="font-bold text-(--accent-lime)">
               VALMEDLS {"//"} FC-65 ENGINE
             </span>
             <span data-hero-top className="sm:text-right">
-              STAGE 01 / 05
+              {t.landing.stage1Right}
             </span>
             <span
               ref={heroTopLineRef}
@@ -500,12 +425,10 @@ export default function LandingExperience() {
             />
           </div>
 
-          {/* Centered Symmetrical Display Core with Seamless Contrast Pocket & Micro Calibration Reticles */}
           <div
             ref={heroSubRef}
             className="landing-title-scrim relative mx-auto my-auto flex w-full max-w-4xl flex-col items-center overflow-hidden px-6 py-12 text-center"
           >
-            {/* Subtle 10px Industrial Corner Reticles Framing the Hero Core */}
             <span
               data-hero-reticle
               aria-hidden="true"
@@ -527,7 +450,6 @@ export default function LandingExperience() {
               className="pointer-events-none absolute bottom-3 right-3 h-2.5 w-2.5 border-b-2 border-r-2 border-[#c7ff2e]/65 opacity-55 sm:bottom-5 sm:right-5"
             />
 
-            {/* Single-pass Acid-Lime calibration scan beam during opening lock-in */}
             <div
               ref={heroScanRef}
               aria-hidden="true"
@@ -539,7 +461,7 @@ export default function LandingExperience() {
               style={{ perspective: "900px" }}
               className="font-display text-[clamp(3.4rem,9vw,7.6rem)] font-extrabold uppercase leading-[0.88] tracking-[-0.01em]"
             >
-              <span className="block tracking-[-0.01em] text-(--ink-primary)">
+              <span className="block tracking-[-0.01em] text-foreground">
                 VALM
                 <span className="ml-[0.01em] mr-[-0.03em] inline-block text-[#c7ff2e] scale-[-1_1]">
                   E
@@ -547,7 +469,7 @@ export default function LandingExperience() {
                 DLS
               </span>
               <span className="text-stroke-editorial block">3D ASSET</span>
-              <span className="block text-(--ink-primary)">
+              <span className="block text-foreground">
                 VALIDATOR<span className="text-(--accent-lime)">.</span>
               </span>
             </h1>
@@ -556,15 +478,19 @@ export default function LandingExperience() {
               ref={heroParaRef}
               className="mt-7 max-w-2xl text-sm leading-relaxed text-[#c9d0d6] sm:text-base"
             >
-              Validasi berbasis{" "}
-              <strong className="font-semibold text-[#c7ff2e]">Forward Chaining</strong> untuk
-              berkas{" "}
+              {t.landing.heroLeadPre}{" "}
+              <strong className="font-semibold text-[#c7ff2e]">Forward Chaining</strong>{" "}
+              {t.landing.heroLeadMid}{" "}
               <span className="font-mono font-semibold text-[#f7f7f1]">.glb</span>,{" "}
-              <span className="font-mono font-semibold text-[#f7f7f1]">.fbx</span>, dan{" "}
-              <span className="font-mono font-semibold text-[#f7f7f1]">.obj</span> sebelum diimpor
-              antar <strong className="font-semibold text-[#f7f7f1]">Blender</strong>,{" "}
-              <strong className="font-semibold text-[#f7f7f1]">Unreal Engine 5</strong>, dan{" "}
-              <strong className="font-semibold text-[#f7f7f1]">Unity</strong> dengan 65 aturan pakar.
+              <span className="font-mono font-semibold text-[#f7f7f1]">.fbx</span>,{" "}
+              {t.landing.heroLeadAnd}{" "}
+              <span className="font-mono font-semibold text-[#f7f7f1]">.obj</span>{" "}
+              {t.landing.heroLeadBetween}{" "}
+              <strong className="font-semibold text-[#f7f7f1]">Blender</strong>,{" "}
+              <strong className="font-semibold text-[#f7f7f1]">Unreal Engine 5</strong>,{" "}
+              {t.landing.heroLeadAnd}{" "}
+              <strong className="font-semibold text-[#f7f7f1]">Unity</strong>{" "}
+              {t.landing.heroLeadRules}
             </p>
 
             <div
@@ -575,47 +501,40 @@ export default function LandingExperience() {
                 href="/validate"
                 className="btn-tactile btn-lime w-full px-6 py-4 font-display text-base font-extrabold uppercase tracking-[0.14em] text-shadow-none"
               >
-                <span>Buka Workspace</span>
+                <span>{t.landing.ctaWorkspace}</span>
                 <ButtonArrow size={19} />
               </Link>
               <Link
                 href="/rules"
                 className="btn-tactile btn-outline w-full bg-[#0a0a0a]/65 px-6 py-4 font-display text-base font-bold uppercase tracking-[0.14em] backdrop-blur-md text-shadow-none hover:bg-[#c7ff2e]/14"
               >
-                <span>Inspeksi 65 Aturan</span>
+                <span>{t.landing.ctaRules}</span>
               </Link>
             </div>
           </div>
 
-          {/* Subtle Animated Scroll Cue Above Bottom Telemetry Strip */}
           <div
             ref={heroScrollCueRef}
             aria-hidden="true"
             className="mx-auto mb-4 flex flex-col items-center gap-1.5 font-mono text-[9px] font-bold uppercase tracking-[0.24em] text-[#6f7780]"
           >
-            <span>SCROLL // EKSPLORASI 5 TAHAP</span>
+            <span>{t.landing.scrollCue}</span>
             <span className="relative h-5 w-px overflow-hidden bg-[#c9d0d6]/25">
               <span className="animate-scroll-cue-drop absolute inset-x-0 top-0 h-2.5 bg-[#c7ff2e]" />
             </span>
           </div>
 
-          {/* Bottom Symmetrical 4-Column Frosted Glass Strip */}
           <div
             ref={heroBottomStripRef}
             className="mx-auto grid w-full max-w-7xl grid-cols-2 border-l border-t border-(--border-soft) bg-[#0a0a0a]/55 font-mono text-[11px] backdrop-blur-md sm:grid-cols-4"
           >
-            {[
-              ["04 RUTE", "Blender ↔ UE5 / Unity"],
-              ["03 FORMAT", ".GLB · .FBX · .OBJ"],
-              ["05 DOMAIN", "Geometri s/d Rigging"],
-              ["65 ATURAN", "Forward Chaining"],
-            ].map(([k, v]) => (
+            {t.landing.strip.map(([k, v]) => (
               <div
                 key={k}
                 data-hero-strip
                 className="arch-cell border-b border-r border-(--border-soft) px-4 py-3 text-center"
               >
-                <span className="block font-bold text-(--ink-primary)">{k}</span>
+                <span className="block font-bold text-foreground">{k}</span>
                 <span className="mt-0.5 block text-[10px] text-(--ink-muted)">{v}</span>
               </div>
             ))}
@@ -626,37 +545,36 @@ export default function LandingExperience() {
             STAGE 02 — SYMMETRICAL 2×2 ARCHITECTURAL MATRIX (4 RUTE BOLAK-BALIK)
            ================================================================ */}
         <section className="flex min-h-screen flex-col justify-between border-b border-(--border-soft) px-4 pb-20 pt-24 sm:px-8">
-          {/* Top Symmetrical Telemetry Header */}
           <div className="arch-reveal-single mx-auto grid w-full max-w-7xl grid-cols-1 gap-2 border-b border-(--border-soft) pb-4 text-center font-mono text-[11px] uppercase tracking-[0.18em] text-(--ink-secondary) sm:grid-cols-3">
-            <span className="sm:text-left">PIPELINE LINTAS-SOFTWARE</span>
+            <span className="sm:text-left">{t.landing.stage2Left}</span>
             <span className="font-bold text-[#c7ff2e]">BLENDER ↔ UE5 · BLENDER ↔ UNITY</span>
             <span className="sm:text-right">STAGE 02 / 05</span>
           </div>
 
           <div className="mx-auto my-auto w-full max-w-7xl pt-10">
-            {/* Centered Symmetrical Header */}
             <div className="arch-stagger-group landing-title-scrim mx-auto mb-12 max-w-5xl px-6 py-6 text-center">
               <p className="arch-stagger-item font-mono text-xs font-bold uppercase tracking-[0.22em] text-(--accent-lime)">
-                STAGE 02 / 05 {"//"} PIPELINE LINTAS-SOFTWARE
+                STAGE 02 / 05 {"//"} {t.landing.stage2Left}
               </p>
               <h2
+                key={`s2-${lang}`}
                 data-landing-chars
                 className="font-display mt-3 text-[clamp(2.4rem,6vw,4.8rem)] font-extrabold uppercase leading-[0.92] tracking-[-0.01em]"
               >
-                <span className="text-(--ink-primary)">EMPAT RUTE </span>
-                <span className="text-stroke-editorial whitespace-nowrap">BOLAK-BALIK</span>
+                <span className="text-foreground">{t.landing.stage2Title1}</span>
+                <span className="text-stroke-editorial whitespace-nowrap">
+                  {t.landing.stage2Title2}
+                </span>
               </h2>
               <p
                 data-landing-words
                 className="mx-auto mt-4 max-w-2xl text-sm leading-relaxed text-(--ink-secondary)"
               >
-                Setiap rute menyimpan konvensi skala, sumbu atas, handedness, dan saluran hijau
-                normal map agar deteksi anomali tepat sasaran di kedua arah.
+                {t.landing.stage2Desc}
               </p>
               <div className="arch-line-draw mx-auto mt-6 h-px w-40 bg-(--accent-lime)" />
             </div>
 
-            {/* Perfectly Symmetrical 2×2 Frosted Glass Dossier Matrix */}
             <div className="dossier-frame arch-stagger-group grid grid-cols-1 divide-y divide-[#c9d0d6]/16 bg-[#0a0a0a]/58 backdrop-blur-md md:grid-cols-2 md:divide-y-0">
               {SOFTWARE_PROFILES.map((profile, idx) => (
                 <Link
@@ -675,7 +593,12 @@ export default function LandingExperience() {
                     </div>
 
                     <h3 className="font-display mt-4 flex items-center justify-between gap-3 text-3xl font-extrabold uppercase tracking-[0.02em] text-[#f7f7f1] group-hover:text-[#c7ff2e]">
-                      <span>{profile.name.replace("->", "→")}</span>
+                      <RouteArrowText
+                        source={profile.sourceSoftware}
+                        target={profile.targetSoftware}
+                        name={profile.name}
+                        arrowSize={22}
+                      />
                       <ButtonArrow
                         size={20}
                         className="transition-transform duration-200 group-hover:translate-x-1.5"
@@ -683,7 +606,6 @@ export default function LandingExperience() {
                     </h3>
                   </div>
 
-                  {/* Symmetrical 4-Column Equal Inner Spec Bar */}
                   <dl className="mt-7 grid grid-cols-2 gap-px border border-[#c9d0d6]/18 bg-[#c9d0d6]/16 font-mono text-xs sm:grid-cols-4">
                     <div className="bg-[#111214] p-3 text-center">
                       <dt className="text-[10px] uppercase text-[#6f7780]">Scale</dt>
@@ -713,21 +635,19 @@ export default function LandingExperience() {
         </section>
 
         {/* ================================================================
-            STAGE 03 — MARQUEE + PERFECTLY SYMMETRICAL 4-COL CAKUPAN SISTEM
+            STAGE 03 — MARQUEE + PERFECTLY SYMMETRICAL 4-COL SCOPE
            ================================================================ */}
         <section className="flex min-h-screen flex-col justify-between border-b border-(--border-soft) pb-20 pt-24">
-          {/* Top Symmetrical Telemetry Header */}
           <div className="px-4 sm:px-8">
             <div className="arch-reveal-single mx-auto grid w-full max-w-7xl grid-cols-1 gap-2 border-b border-(--border-soft) pb-4 text-center font-mono text-[11px] uppercase tracking-[0.18em] text-(--ink-secondary) sm:grid-cols-3">
-              <span className="sm:text-left">ARSITEKTUR CAKUPAN</span>
-              <span className="font-bold text-[#c7ff2e]">04 RUTE · 03 FORMAT · 65 ATURAN</span>
+              <span className="sm:text-left">{t.landing.stage3Left}</span>
+              <span className="font-bold text-[#c7ff2e]">{t.landing.stage3Center}</span>
               <span className="sm:text-right">STAGE 03 / 05</span>
             </div>
           </div>
 
-          {/* Thin Kinetic Horizontal Marquee */}
           <div
-            aria-label="Ringkasan Cakupan VALMEDLS"
+            aria-label="VALMEDLS Scope Highlights"
             className="arch-reveal-single my-10 overflow-hidden border-y border-(--border-soft) bg-[#0a0a0a]/55 py-3.5 backdrop-blur-md"
           >
             <div className="animate-valmedls-marquee font-mono text-xs uppercase tracking-[0.26em] text-(--ink-secondary)">
@@ -738,7 +658,7 @@ export default function LandingExperience() {
                       <span
                         className={
                           tIdx % 2 === 0
-                            ? "px-6 font-bold text-(--ink-primary)"
+                            ? "px-6 font-bold text-foreground"
                             : "px-6"
                         }
                       >
@@ -757,21 +677,21 @@ export default function LandingExperience() {
           <div className="mx-auto w-full max-w-7xl px-4 sm:px-8">
             <div className="arch-stagger-group landing-title-scrim mx-auto mb-12 max-w-5xl px-6 py-5 text-center">
               <p className="arch-stagger-item font-mono text-xs font-bold uppercase tracking-[0.22em] text-(--accent-lime)">
-                STAGE 03 / 05 {"//"} ARSITEKTUR CAKUPAN
+                STAGE 03 / 05 {"//"} {t.landing.stage3Left}
               </p>
               <h2
+                key={`s3-${lang}`}
                 data-landing-chars
                 className="font-display mt-3 text-[clamp(2.4rem,6vw,4.8rem)] font-extrabold uppercase leading-[0.92] tracking-[-0.01em]"
               >
-                <span className="text-(--ink-primary)">SPESIFIKASI </span>
-                <span className="text-stroke-editorial">TERKUNCI</span>
+                <span className="text-foreground">{t.landing.stage3Title1}</span>
+                <span className="text-stroke-editorial">{t.landing.stage3Title2}</span>
               </h2>
               <div className="arch-line-draw mx-auto mt-5 h-px w-40 bg-(--accent-lime)" />
             </div>
 
-            {/* Perfectly Symmetrical Equal-Height 4-Column Frosted Glass Grid */}
             <div className="dossier-frame arch-stagger-group grid grid-cols-1 bg-[#0a0a0a]/56 backdrop-blur-md sm:grid-cols-2 lg:grid-cols-4">
-              {SCOPE_COLUMNS.map((col) => (
+              {t.landing.scopeColumns.map((col) => (
                 <article
                   key={col.idx}
                   className="arch-cell arch-stagger-item flex h-full flex-col justify-between border-b border-r border-(--border-soft) p-6 sm:p-7"
@@ -786,7 +706,7 @@ export default function LandingExperience() {
 
                     <div className="mt-6">
                       <span
-                        className="count-up-num font-mono text-5xl font-bold tracking-tight text-(--ink-primary) sm:text-6xl"
+                        className="count-up-num font-mono text-5xl font-bold tracking-tight text-foreground sm:text-6xl"
                         data-target={col.target}
                         data-pad={col.pad ? "true" : "false"}
                       >
@@ -794,7 +714,7 @@ export default function LandingExperience() {
                       </span>
                     </div>
 
-                    <h3 className="mt-4 text-lg font-bold text-(--ink-primary)">
+                    <h3 className="mt-4 text-lg font-bold text-foreground">
                       {col.title}
                     </h3>
                     <p className="mt-2 text-xs leading-relaxed text-(--ink-secondary)">
@@ -802,7 +722,6 @@ export default function LandingExperience() {
                     </p>
                   </div>
 
-                  {/* Identical 3-Tag Footer Strip so every column bottom aligns symmetrically */}
                   <div className="mt-7 flex flex-col gap-1.5 border-t border-(--border-soft) pt-4 font-mono text-[10px] uppercase tracking-wider">
                     {col.tags.map((tag) => (
                       <span
@@ -817,10 +736,9 @@ export default function LandingExperience() {
               ))}
             </div>
 
-            {/* Symmetrical Full-Width Distribution Bar */}
             <div className="arch-reveal-single border-x border-b border-(--border-soft) bg-[#0a0a0a]/58 p-5 backdrop-blur-md">
               <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2 font-mono text-[11px] uppercase tracking-wider text-(--ink-secondary)">
-                <span>DISTRIBUSI 65 ATURAN PRODUKSI</span>
+                <span>{t.landing.distTitle}</span>
                 <span>55 TIER 1 (84.6%) · 5 TIER 2 (7.7%) · 5 TIER 3 (7.7%)</span>
               </div>
               <div className="flex h-3 w-full overflow-hidden bg-[#17191d]">
@@ -833,12 +751,11 @@ export default function LandingExperience() {
         </section>
 
         {/* ================================================================
-            STAGE 04 — SYMMETRICAL ENGINE MATRIX (ACID-LIME BANNER + 4 EQUAL CARDS)
+            STAGE 04 — SYMMETRICAL ENGINE MATRIX
            ================================================================ */}
         <section className="flex min-h-screen flex-col justify-between border-b border-(--border-soft) px-4 pb-20 pt-24 sm:px-8">
-          {/* Top Symmetrical Telemetry Header */}
           <div className="arch-reveal-single mx-auto grid w-full max-w-7xl grid-cols-1 gap-2 border-b border-(--border-soft) pb-4 text-center font-mono text-[11px] uppercase tracking-[0.18em] text-(--ink-secondary) sm:grid-cols-3">
-            <span className="sm:text-left">MESIN PAKAR TRANSPARAN</span>
+            <span className="sm:text-left">{t.landing.stage4Left}</span>
             <span className="font-bold text-[#c7ff2e]">MATCH · RESOLVE · ACT</span>
             <span className="sm:text-right">STAGE 04 / 05</span>
           </div>
@@ -846,27 +763,27 @@ export default function LandingExperience() {
           <div className="mx-auto my-auto w-full max-w-7xl pt-10">
             <div className="arch-stagger-group landing-title-scrim mx-auto mb-12 max-w-5xl px-6 py-5 text-center">
               <p className="arch-stagger-item font-mono text-xs font-bold uppercase tracking-[0.22em] text-(--accent-lime)">
-                STAGE 04 / 05 {"//"} MESIN PAKAR TRANSPARAN
+                STAGE 04 / 05 {"//"} {t.landing.stage4Left}
               </p>
               <h2
+                key={`s4-${lang}`}
                 data-landing-chars
                 className="font-display mt-3 text-[clamp(2.4rem,6vw,4.8rem)] font-extrabold uppercase leading-[0.92] tracking-[-0.01em]"
               >
-                <span className="text-(--ink-primary)">PENALARAN </span>
-                <span className="text-stroke-editorial">FORWARD CHAINING</span>
+                <span className="text-foreground">{t.landing.stage4Title1}</span>
+                <span className="text-stroke-editorial">{t.landing.stage4Title2}</span>
               </h2>
               <div className="arch-line-draw mx-auto mt-5 h-px w-40 bg-[#c7ff2e]" />
             </div>
 
-            {/* Unified Synthetic Logistics Dossier Frame: Acid-Lime Feature Banner + 4 Equal Cards */}
             <div className="dossier-frame">
               <div className="arch-reveal-single grid grid-cols-1 items-center gap-6 border-b border-[#0a0a0a] bg-[#c7ff2e] p-6 text-[#0a0a0a] sm:p-8 lg:grid-cols-12">
                 <div className="lg:col-span-7">
                   <div className="flex items-center gap-3 font-mono text-[11px] font-bold uppercase tracking-[0.18em] text-[#0a0a0a]/80">
-                    <span>VALMEDLS EXPLANATION FACILITY · ZERO BLACK BOX</span>
+                    <span>{t.landing.stage4BannerEyebrow}</span>
                   </div>
                   <h3 className="font-display mt-2 text-3xl font-extrabold uppercase leading-[0.95] tracking-[0.01em] sm:text-4xl">
-                    Setiap Keputusan PASS, WARNING, &amp; FAIL Terlacak Hingga Akar Fakta.
+                    {t.landing.stage4BannerTitle}
                   </h3>
                 </div>
                 <div className="hidden lg:col-span-2 lg:block">
@@ -880,15 +797,14 @@ export default function LandingExperience() {
                     href="/validate"
                     className="btn-tactile btn-obsidian px-6 py-3.5 font-display text-sm font-extrabold uppercase tracking-[0.14em]"
                   >
-                    <span>Coba Demo Validasi</span>
+                    <span>{t.landing.stage4Cta}</span>
                     <ButtonArrow size={17} />
                   </Link>
                 </div>
               </div>
 
-              {/* Perfectly Symmetrical 4-Column Equal-Height Frosted Glass Dossier Matrix */}
               <div className="arch-stagger-group grid grid-cols-1 divide-y divide-[#c9d0d6]/16 bg-[#0a0a0a]/62 backdrop-blur-md sm:grid-cols-2 sm:divide-x sm:divide-y-0 lg:grid-cols-4">
-                {ENGINE_CARDS.map((card) => (
+                {t.landing.engineCards.map((card) => (
                   <article
                     key={card.idx}
                     className="arch-cell arch-stagger-item flex h-full flex-col justify-between p-6"
@@ -914,37 +830,36 @@ export default function LandingExperience() {
         </section>
 
         {/* ================================================================
-            STAGE 05 — SYMMETRICAL FINALE & ALIGNED 3-COLUMN FOOTER
+            STAGE 05 — SYMMETRICAL FINALE & ALIGNED 3-COLUMN FOOTER (ZERO ADMIN LINKS)
            ================================================================ */}
         <section className="flex min-h-screen flex-col justify-between px-4 pb-10 pt-24 sm:px-8">
-          {/* Top Symmetrical Telemetry Header */}
           <div className="arch-reveal-single mx-auto grid w-full max-w-7xl grid-cols-1 gap-2 border-b border-(--border-soft) pb-4 text-center font-mono text-[11px] uppercase tracking-[0.18em] text-(--ink-secondary) sm:grid-cols-3">
-            <span className="sm:text-left">SIAP PRODUKSI ENGINE</span>
-            <span className="font-bold text-[#c7ff2e]">VALMEDLS {"//"} PRA-VALIDASI 3D</span>
+            <span className="sm:text-left">{t.landing.stage5Left}</span>
+            <span className="font-bold text-[#c7ff2e]">VALMEDLS {"//"} 3D PRE-VALIDATION</span>
             <span className="sm:text-right">STAGE 05 / 05</span>
           </div>
 
           <div className="arch-stagger-group landing-title-scrim mx-auto my-auto flex w-full max-w-4xl flex-col items-center px-6 py-10 text-center">
             <p className="arch-stagger-item mb-4 font-mono text-xs font-bold uppercase tracking-[0.22em] text-(--accent-lime)">
-              STAGE 05 / 05 {"//"} SIAP PRODUKSI ENGINE
+              STAGE 05 / 05 {"//"} {t.landing.stage5Left}
             </p>
             <h2
+              key={`s5-${lang}`}
               data-landing-chars
               className="font-display text-[clamp(2.8rem,7.4vw,6.2rem)] font-extrabold uppercase leading-[0.88] tracking-[-0.01em]"
             >
-              <span className="block text-[#f7f7f1]">VALIDASI</span>
-              <span className="text-stroke-editorial block">FORWARD CHAINING</span>
+              <span className="block text-[#f7f7f1]">{t.landing.stage5Title1}</span>
+              <span className="text-stroke-editorial block">{t.landing.stage5Title2}</span>
               <span className="block text-[#f7f7f1]">
-                SEBELUM IMPOR<span className="text-[#c7ff2e]">.</span>
+                {t.landing.stage5Title3}
+                <span className="text-[#c7ff2e]">.</span>
               </span>
             </h2>
             <p
               data-landing-words
               className="mt-6 max-w-2xl text-sm leading-relaxed text-[#c9d0d6] sm:text-base"
             >
-              Masuk ke workspace teknis <strong className="text-[#f7f7f1]">VALMEDLS</strong> untuk
-              mengunggah berkas 3D, menyorot cacat geometri di Three.js, membaca ringkasan 1
-              paragraf &amp; langkah perbaikan terurut, serta mengekspor laporan JSON atau PDF.
+              {t.landing.stage5Desc}
             </p>
 
             <div className="arch-stagger-item mt-10 grid w-full max-w-3xl grid-cols-1 gap-3 text-shadow-none sm:grid-cols-3">
@@ -952,52 +867,50 @@ export default function LandingExperience() {
                 href="/validate"
                 className="btn-tactile btn-lime w-full px-5 py-4 font-display text-base font-extrabold uppercase tracking-[0.14em] text-shadow-none"
               >
-                <span>Masuk Workspace</span>
+                <span>{t.landing.ctaEnterWorkspace}</span>
                 <ButtonArrow size={19} />
               </Link>
               <Link
                 href="/history"
                 className="btn-tactile btn-outline w-full bg-[#0a0a0a]/65 px-5 py-4 font-display text-base font-bold uppercase tracking-[0.14em] backdrop-blur-md text-shadow-none hover:bg-[#c7ff2e]/14"
               >
-                <span>Riwayat Sesi</span>
+                <span>{t.landing.ctaHistory}</span>
               </Link>
               <Link
                 href="/rules"
                 className="btn-tactile btn-outline w-full bg-[#0a0a0a]/65 px-5 py-4 font-display text-base font-bold uppercase tracking-[0.14em] backdrop-blur-md text-shadow-none hover:bg-[#c7ff2e]/14"
               >
-                <span>Inspeksi 65 Aturan</span>
+                <span>{t.landing.ctaRules}</span>
               </Link>
             </div>
           </div>
 
           <footer className="arch-reveal-footer mx-auto mt-14 grid w-full max-w-7xl grid-cols-1 items-center gap-4 border-t border-(--border-soft) bg-[#0a0a0a]/55 px-4 py-5 text-center font-mono text-[11px] uppercase tracking-[0.14em] text-(--ink-muted) backdrop-blur-md sm:grid-cols-3">
-            <span className="font-bold text-(--ink-primary) sm:text-left">
-              <ValmedlsWordmark mirrorMarginClass="mr-[0.14em]" /> · 3D ASSET VALIDATOR
+            <span className="inline-flex items-center justify-center gap-2.5 font-bold text-foreground sm:justify-start">
+              <Image
+                src="/logo.png"
+                alt="VALMEDLS Logo"
+                width={24}
+                height={24}
+                className="h-6 w-6 shrink-0 object-cover"
+              />
+              <span>
+                <ValmedlsWordmark mirrorMarginClass="mr-[0.14em]" /> · 3D ASSET VALIDATOR
+              </span>
             </span>
             <div className="flex flex-wrap items-center justify-center gap-5">
               <Link href="/validate" className="hover:text-(--accent-lime)">
-                Validasi
+                {t.nav.validate}
               </Link>
               <Link href="/history" className="hover:text-(--accent-lime)">
-                Riwayat
+                {t.nav.history}
               </Link>
               <Link href="/rules" className="hover:text-(--accent-lime)">
-                Inspeksi 65 Aturan
+                {t.nav.rules}
               </Link>
             </div>
             <div className="flex items-center justify-center gap-4 sm:justify-end">
-              <span>4 RUTE · 65 ATURAN</span>
-              <Link
-                href="/admin/rules"
-                title="Akses Khusus Admin Basis Aturan"
-                className="inline-flex items-center gap-1.5 border border-[#c9d0d6]/25 bg-[#111214]/80 px-2.5 py-1 text-[10px] font-bold text-[#c9d0d6] hover:border-[#c7ff2e] hover:text-[#c7ff2e]"
-              >
-                <svg width="11" height="11" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-                  <rect x="3" y="7" width="10" height="7" stroke="currentColor" strokeWidth="1.6" />
-                  <path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2" stroke="currentColor" strokeWidth="1.6" />
-                </svg>
-                <span>Admin</span>
-              </Link>
+              <span>{t.landing.footerTag}</span>
             </div>
           </footer>
         </section>

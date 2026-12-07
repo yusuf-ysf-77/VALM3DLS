@@ -1,23 +1,11 @@
 import { useSyncExternalStore } from "react";
-import { INITIAL_RULES, INITIAL_SESSIONS, SOFTWARE_PROFILES } from "@/mock/mockData";
 
-const RULES_KEY = "valmedls_rules_v1";
-const SESSIONS_KEY = "valmedls_sessions_v1";
-const PROFILES_KEY = "valmedls_profiles_v1";
-const ADMIN_AUTH_KEY = "valmedls_admin_auth_v1";
-
+const USER_AUTH_KEY = "valmedls_user_auth_v1";
 const listeners = new Set();
 
-// Cached client snapshots so useSyncExternalStore gets referentially stable values
 const cache = {
-  rulesRaw: undefined,
-  rulesVal: INITIAL_RULES,
-  profilesRaw: undefined,
-  profilesVal: SOFTWARE_PROFILES,
-  sessionsRaw: undefined,
-  sessionsVal: INITIAL_SESSIONS,
-  adminRaw: undefined,
-  adminVal: null,
+  authRaw: undefined,
+  authVal: null,
 };
 
 function notify() {
@@ -37,129 +25,56 @@ export function subscribeStorage(callback) {
   };
 }
 
-function readCached(key, rawField, valField, fallback, validator) {
-  if (typeof window === "undefined") return fallback;
+export function loadUserAuth() {
+  if (typeof window === "undefined") return null;
   try {
-    const raw = window.localStorage.getItem(key);
-    if (raw === cache[rawField]) {
-      return cache[valField];
-    }
-    cache[rawField] = raw;
+    const raw = window.localStorage.getItem(USER_AUTH_KEY);
+    if (raw === cache.authRaw) return cache.authVal;
+    cache.authRaw = raw;
     if (!raw) {
-      cache[valField] = fallback;
-      return fallback;
+      cache.authVal = null;
+      return null;
     }
     const parsed = JSON.parse(raw);
-    cache[valField] = validator(parsed) ? parsed : fallback;
-    return cache[valField];
+    const valid = Boolean(
+      parsed &&
+        typeof parsed === "object" &&
+        typeof parsed.accessToken === "string" &&
+        parsed.accessToken.length > 10 &&
+        parsed.user &&
+        typeof parsed.user.email === "string"
+    );
+    cache.authVal = valid ? parsed : null;
+    return cache.authVal;
   } catch {
-    return fallback;
+    return null;
   }
 }
 
-function safeWrite(key, rawField, valField, value) {
+export function saveUserAuth(authObj) {
   if (typeof window === "undefined") return;
-  try {
-    const serialized = JSON.stringify(value);
-    window.localStorage.setItem(key, serialized);
-    cache[rawField] = serialized;
-    cache[valField] = value;
-    notify();
-  } catch {
-    // Ignore storage quota errors in Tahap 1 mock persistence
-  }
-}
-
-export function loadRules() {
-  return readCached(
-    RULES_KEY,
-    "rulesRaw",
-    "rulesVal",
-    INITIAL_RULES,
-    (v) => Array.isArray(v) && v.length > 0
-  );
-}
-
-export function saveRules(rules) {
-  safeWrite(RULES_KEY, "rulesRaw", "rulesVal", rules);
-}
-
-export function resetRulesToSeed() {
-  safeWrite(RULES_KEY, "rulesRaw", "rulesVal", INITIAL_RULES);
-  return INITIAL_RULES;
-}
-
-export function loadProfiles() {
-  return readCached(
-    PROFILES_KEY,
-    "profilesRaw",
-    "profilesVal",
-    SOFTWARE_PROFILES,
-    (v) => Array.isArray(v) && v.length === 4
-  );
-}
-
-export function saveProfiles(profiles) {
-  safeWrite(PROFILES_KEY, "profilesRaw", "profilesVal", profiles);
-}
-
-export function loadSessions() {
-  return readCached(
-    SESSIONS_KEY,
-    "sessionsRaw",
-    "sessionsVal",
-    INITIAL_SESSIONS,
-    (v) => Array.isArray(v) && v.length > 0
-  );
-}
-
-export function prependSession(newSession) {
-  const current = loadSessions();
-  const next = [newSession, ...current.filter((s) => s.id !== newSession.id)].slice(0, 40);
-  safeWrite(SESSIONS_KEY, "sessionsRaw", "sessionsVal", next);
-  return next;
-}
-
-export function getSessionById(id) {
-  const sessions = loadSessions();
-  return sessions.find((s) => s.id === id) || null;
-}
-
-export function loadAdminSession() {
-  return readCached(
-    ADMIN_AUTH_KEY,
-    "adminRaw",
-    "adminVal",
-    null,
-    (v) => Boolean(v && typeof v === "object" && v.email)
-  );
-}
-
-export function saveAdminSession(adminObj) {
-  if (typeof window === "undefined") return;
-  if (!adminObj) {
-    window.localStorage.removeItem(ADMIN_AUTH_KEY);
-    cache.adminRaw = null;
-    cache.adminVal = null;
+  if (!authObj) {
+    try {
+      window.localStorage.removeItem(USER_AUTH_KEY);
+    } catch {
+      // ignore
+    }
+    cache.authRaw = null;
+    cache.authVal = null;
     notify();
     return;
   }
-  safeWrite(ADMIN_AUTH_KEY, "adminRaw", "adminVal", adminObj);
+  try {
+    const serialized = JSON.stringify(authObj);
+    window.localStorage.setItem(USER_AUTH_KEY, serialized);
+    cache.authRaw = serialized;
+    cache.authVal = authObj;
+    notify();
+  } catch {
+    // ignore storage quota errors
+  }
 }
 
-// React 19 SSR-safe hooks backed by useSyncExternalStore
-export function useStoredRules() {
-  return useSyncExternalStore(subscribeStorage, loadRules, () => INITIAL_RULES);
-}
-
-export function useStoredProfiles() {
-  return useSyncExternalStore(subscribeStorage, loadProfiles, () => SOFTWARE_PROFILES);
-}
-
-export function useStoredSessions() {
-  return useSyncExternalStore(subscribeStorage, loadSessions, () => INITIAL_SESSIONS);
-}
-
-export function useStoredAdminSession() {
-  return useSyncExternalStore(subscribeStorage, loadAdminSession, () => null);
+export function useStoredUserAuth() {
+  return useSyncExternalStore(subscribeStorage, loadUserAuth, () => null);
 }

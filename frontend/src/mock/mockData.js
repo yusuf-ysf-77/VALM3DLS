@@ -310,6 +310,7 @@ export function buildValidationSession({
   fileFormat,
   fileSizeMb,
   profileCode,
+  profiles = SOFTWARE_PROFILES,
   facts,
   rules = INITIAL_RULES,
   createdAt,
@@ -317,7 +318,9 @@ export function buildValidationSession({
   fixedProcessingMs = null,
 }) {
   const effectiveCreatedAt = createdAt || new Date().toISOString();
-  const profile = getProfileByCode(profileCode);
+  const profile =
+    (Array.isArray(profiles) ? profiles.find((p) => p.code === profileCode) : null) ||
+    getProfileByCode(profileCode);
   const result = runForwardChaining(facts, rules, profileCode, {
     timestamp: effectiveCreatedAt,
   });
@@ -343,88 +346,7 @@ export function buildValidationSession({
   };
 }
 
-/**
- * Create realistic mock metric facts for an uploaded local file in Tahap 1,
- * blending real Three.js extracted geometry metrics (when loaded) with
- * route-aware deterministic checks.
- */
-export function buildFactsForLocalUpload({ fileFormat, fileSizeMb, profileCode, geometryStats }) {
-  const triCount = geometryStats?.triangleCount ?? Math.max(4200, Math.round(fileSizeMb * 2600));
-  const vertCount = geometryStats?.vertexCount ?? Math.round(triCount * 0.62);
-  const meshCount = geometryStats?.meshCount ?? 1;
-  const maxExtent = geometryStats?.maxExtent ?? 2.15;
-  const hasNegativeScale = Boolean(geometryStats?.hasNegativeScale);
-  const nonManifoldCount = geometryStats?.nonManifoldEdges ?? 0;
-  const uvChannels = geometryStats?.uvChannelCount ?? 1;
-  const materialCount = geometryStats?.materialCount ?? 1;
-
-  const isUe5ToBlender = profileCode === "UE5_TO_BLENDER";
-  const isBlenderToUe5 = profileCode === "BLENDER_TO_UE5";
-  const isBlenderToUnity = profileCode === "BLENDER_TO_UNITY";
-  const isUnityToBlender = profileCode === "UNITY_TO_BLENDER";
-
-  return {
-    file_format: fileFormat,
-    file_size_mb: fileSizeMb,
-    mesh_count: meshCount,
-    vertex_count: vertCount,
-    triangle_count: triCount,
-    nan_or_inf_vertices: 0,
-    non_manifold_edges: nonManifoldCount,
-    zero_area_faces: 0,
-    degenerate_triangles: 0,
-    inverted_normals_ratio: hasNegativeScale ? 0.31 : 0.0,
-    ngon_count: fileFormat === "OBJ" ? 6 : 0,
-    duplicate_vertices_ratio: 0.02,
-    loose_vertices_count: 0,
-    loose_edges_count: 0,
-    missing_vertex_normals: Boolean(geometryStats?.missingNormals),
-    has_lod_chain: Boolean(geometryStats?.hasLodChain),
-    max_submesh_vertices: geometryStats?.maxSubmeshVertices ?? vertCount,
-    has_negative_scale: hasNegativeScale,
-    has_zero_scale_axis: false,
-    unit_scale_factor: isUe5ToBlender ? 100.0 : 1.0,
-    max_bbox_extent: Number(maxExtent.toFixed(3)),
-    source_unit_cm: isUe5ToBlender && maxExtent > 50,
-    up_axis: isUnityToBlender ? "+Y" : "+Z",
-    root_rotation_x_applied: !isBlenderToUnity,
-    root_rotation_x_deg: isUnityToBlender ? 0 : 0,
-    unapplied_scale_nodes: geometryStats?.unappliedScaleNodes ?? 0,
-    unapplied_rotation_nodes: geometryStats?.unappliedRotationNodes ?? 0,
-    pivot_offset_from_origin: geometryStats?.pivotOffset ?? 0.15,
-    handedness_flipped_warning: false,
-    uv_channel_count: uvChannels,
-    uv0_has_nan_or_inf: false,
-    is_static_mesh: !(geometryStats?.isRigged),
-    uv2_out_of_bounds_ratio: 0,
-    uv2_overlap_ratio: 0,
-    uv0_overlap_ratio: 0.02,
-    uv0_out_of_bounds_ratio: 0,
-    material_count: materialCount,
-    unused_material_slots: 0,
-    non_power_of_two_textures: 0,
-    max_texture_resolution: 2048,
-    has_normal_map: Boolean(geometryStats?.hasNormalMap ?? true),
-    detected_normal_convention: isUe5ToBlender
-      ? "DIRECTX"
-      : isBlenderToUe5
-        ? "OPENGL"
-        : "OPENGL",
-    external_missing_textures: 0,
-    has_mtl_reference: fileFormat !== "OBJ" ? false : true,
-    is_rigged: Boolean(geometryStats?.isRigged),
-    unnormalized_skin_weights: 0,
-    unweighted_vertices: 0,
-    max_bone_influences_per_vertex: geometryStats?.isRigged ? 4 : 0,
-    has_armature_root_bone: false,
-    leaf_end_bones_count: 0,
-    duplicate_bone_names: 0,
-    has_non_uniform_bone_scale: false,
-    disconnected_ue5_mannequin_bones: false,
-  };
-}
-
-// Pre-seeded realistic historical sessions across all 4 routes
+// Pre-seeded realistic historical sessions across all 4 routes (offline fallback only)
 export const INITIAL_SESSIONS = [
   buildValidationSession({
     id: "ses-valmedls-001",

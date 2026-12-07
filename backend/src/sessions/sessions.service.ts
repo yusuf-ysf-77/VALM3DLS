@@ -3,6 +3,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { Prisma, SoftwareProfile, ValidationStatus } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { isValidUuid, serializeSession } from '../common/serializers/api-serializers';
@@ -48,9 +49,23 @@ const SESSION_INCLUDE = {
 
 @Injectable()
 export class SessionsService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly configService: ConfigService,
+  ) {}
 
-  async create(dto: CreateSessionDto) {
+  getMaxHistoryPerUser(): number {
+    const parsed = Number(this.configService.get<string>('MAX_HISTORY_PER_USER') || 10);
+    return Number.isInteger(parsed) && parsed > 0 ? parsed : 10;
+  }
+
+  async create(dto: CreateSessionDto, userId: string) {
+    if (!userId || !isValidUuid(userId)) {
+      throw new BadRequestException('Identitas pengguna (JWT) tidak valid.');
+    }
+
+    const maxHistory = this.getMaxHistoryPerUser();
+
     // 1. Resolve SoftwareProfile via profileId (UUID) or profileCode
     let profile: SoftwareProfile | null = null;
     if (dto.profileId && isValidUuid(dto.profileId)) {
@@ -74,14 +89,7 @@ export class SessionsService {
       );
     }
 
-    // 2. Validate optional userId
-    let resolvedUserId: string | null = null;
-    if (dto.userId && isValidUuid(dto.userId)) {
-      const u = await this.prisma.user.findUnique({ where: { id: dto.userId } });
-      if (u) resolvedUserId = u.id;
-    }
-
-    // 3. Batch-resolve all ruleId / ruleCode references for defects and traceLogs
+    // 2. Batch-resolve all ruleId / ruleCode references for defects and traceLogs
     const defectsInput = dto.defects || [];
     const traceLogsInput = dto.traceLogs || [];
 
@@ -157,11 +165,11 @@ export class SessionsService {
         : {}),
     }));
 
-    // 4. Atomic Prisma $transaction
-    const created = await this.prisma.$transaction(async (tx) => {
+    // 3. Atomic Prisma $transaction: save session + enforce rolling limit (max 10 newest per user)
+    const txResult = await this.prisma.$transaction(async (tx) => {
       const session = await tx.validationSession.create({
         data: {
-          userId: resolvedUserId,
+          userId,
           profileId: profile.id,
           fileName: dto.fileName.trim().slice(0, 255),
           fileFormat: dto.fileFormat,
@@ -177,14 +185,41 @@ export class SessionsService {
         include: SESSION_INCLUDE,
       });
 
-      return session;
+      const userSessions = await tx.validationSession.findMany({
+        where: { userId },
+        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+        select: { id: true },
+      });
+
+      let prunedOldestCount = 0;
+      if (userSessions.length > maxHistory) {
+        const idsToPrune = userSessions.slice(maxHistory).map((s) => s.id);
+        const del = await tx.validationSession.deleteMany({
+          where: {
+            id: { in: idsToPrune },
+            userId,
+          },
+        });
+        prunedOldestCount = del.count;
+      }
+
+      const historyCount = Math.min(userSessions.length, maxHistory);
+      return { session, historyCount, prunedOldestCount };
     });
 
-    return serializeSession(created);
+    return {
+      ...serializeSession(txResult.session),
+      historyCount: txResult.historyCount,
+      historyLimit: maxHistory,
+      prunedOldestCount: txResult.prunedOldestCount,
+    };
   }
 
-  async findAll(query: FindSessionsQuery) {
-    const where: Prisma.ValidationSessionWhereInput = {};
+  async findAll(query: FindSessionsQuery, userId: string) {
+    const maxHistory = this.getMaxHistoryPerUser();
+    const where: Prisma.ValidationSessionWhereInput = {
+      userId,
+    };
 
     if (query.profileCode && query.profileCode !== 'ALL') {
       where.profile = { code: query.profileCode };
@@ -211,20 +246,20 @@ export class SessionsService {
     const sessions = await this.prisma.validationSession.findMany({
       where,
       include: SESSION_INCLUDE,
-      orderBy: { createdAt: 'desc' },
-      take: 100,
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+      take: maxHistory,
     });
 
     return sessions.map(serializeSession);
   }
 
-  async findOne(id: string) {
+  async findOne(id: string, userId: string) {
     if (!isValidUuid(id)) {
       throw new NotFoundException(`Sesi validasi '${id}' tidak ditemukan.`);
     }
 
-    const session = await this.prisma.validationSession.findUnique({
-      where: { id },
+    const session = await this.prisma.validationSession.findFirst({
+      where: { id, userId },
       include: SESSION_INCLUDE,
     });
 

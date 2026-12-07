@@ -97,3 +97,26 @@ export function ButtonArrow({ size = 18, direction = "right", className = "btn-a
     </svg>
   );
 }
+
+/**
+ * Renders bidirectional route labels (e.g. "Blender -> Unreal Engine 5") using the bold geometric ButtonArrow SVG.
+ */
+export function RouteArrowText({ source, target, name, arrowSize = 16, className = "" }) {
+  let left = source;
+  let right = target;
+  if (!left && !right && typeof name === "string") {
+    const parts = name.split(/->|→/).map((s) => s.trim());
+    if (parts.length >= 2) {
+      [left, right] = parts;
+    } else {
+      return <span className={className}>{name}</span>;
+    }
+  }
+  return (
+    <span className={`inline-flex flex-wrap items-center gap-x-1.5 gap-y-0.5 ${className}`}>
+      <span>{left}</span>
+      <ButtonArrow size={arrowSize} className="inline-block shrink-0" />
+      <span>{right}</span>
+    </span>
+  );
+}

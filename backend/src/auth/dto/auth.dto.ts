@@ -1,4 +1,4 @@
-import { IsEmail, IsNotEmpty, IsString, MinLength } from 'class-validator';
+import { IsEmail, IsNotEmpty, IsOptional, IsString, MinLength } from 'class-validator';
 
 export class LoginDto {
   @IsEmail({}, { message: 'Format email tidak valid.' })
@@ -20,4 +20,14 @@ export class RegisterDto {
   @IsString()
   @MinLength(6, { message: 'Kata sandi minimal 6 karakter.' })
   password: string;
+}
+
+export class GoogleLoginDto {
+  @IsOptional()
+  @IsString()
+  idToken?: string;
+
+  @IsOptional()
+  @IsString()
+  credential?: string;
 }

@@ -1,12 +1,19 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
-import { animate, splitText, stagger } from "animejs";
-import { useLenisControl } from "@/components/common/SmoothScrollProvider";
-import DossierSelect from "@/components/common/DossierSelect";
-import { ButtonArrow } from "@/components/common/DossierMarks";
-import { RULE_DOMAINS, SOFTWARE_PROFILES } from "@/mock/mockData";
+import DossierSelect from "./common/DossierSelect";
+import { ButtonArrow } from "./common/DossierMarks";
+
+const RULE_DOMAINS = [
+  "SYSTEM",
+  "GEOMETRY",
+  "SCALE",
+  "UV",
+  "MATERIAL",
+  "RIGGING",
+  "DECISION",
+];
 
 const DEFAULT_CONDITIONS = {
   logic: "AND",
@@ -19,43 +26,7 @@ const DEFAULT_ACTIONS = {
   message: "Deskripsi temuan cacat baru.",
 };
 
-export default function RuleEditorModal({ rule, onClose, onSave }) {
-  const { stopLenis, startLenis } = useLenisControl();
-  const backdropRef = useRef(null);
-  const panelRef = useRef(null);
-  const titleRef = useRef(null);
-  const closingRef = useRef(false);
-
-  const handleAnimatedClose = useCallback(() => {
-    if (closingRef.current) return;
-    const backdrop = backdropRef.current;
-    const panel = panelRef.current;
-
-    if (
-      !backdrop ||
-      !panel ||
-      typeof window === "undefined" ||
-      window.matchMedia("(prefers-reduced-motion: reduce)").matches
-    ) {
-      onClose();
-      return;
-    }
-
-    closingRef.current = true;
-    animate(backdrop, { opacity: [1, 0], duration: 220, ease: "outQuad" });
-    animate(panel, {
-      opacity: [1, 0],
-      translateY: [0, 20],
-      scale: [1, 0.965],
-      duration: 220,
-      ease: "inQuad",
-      onComplete: () => {
-        closingRef.current = false;
-        onClose();
-      },
-    });
-  }, [onClose]);
-
+export default function RuleEditorModal({ rule, profiles = [], onClose, onSave }) {
   const [ruleCode, setRuleCode] = useState(rule?.ruleCode || "R-CST-01");
   const [name, setName] = useState(rule?.name || "");
   const [profileCode, setProfileCode] = useState(rule?.profileCode || "ALL");
@@ -73,68 +44,17 @@ export default function RuleEditorModal({ rule, onClose, onSave }) {
     JSON.stringify(rule?.actionsJson || DEFAULT_ACTIONS, null, 2)
   );
   const [error, setError] = useState("");
+  const [saving, setSaving] = useState(false);
 
   useEffect(() => {
-    if (typeof window === "undefined") return undefined;
-    closingRef.current = false;
-    stopLenis();
-
-    const preventBgWheel = (e) => {
-      if (!e.target?.closest?.("[data-modal-scroll]")) {
-        e.preventDefault();
-      }
+    const onKey = (e) => {
+      if (e.key === "Escape") onClose();
     };
-    const onKeyDown = (e) => {
-      if (e.key === "Escape") handleAnimatedClose();
-    };
-    window.addEventListener("wheel", preventBgWheel, { passive: false });
-    window.addEventListener("keydown", onKeyDown);
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onClose]);
 
-    let titleSplitter = null;
-    if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      if (backdropRef.current) {
-        animate(backdropRef.current, { opacity: [0, 1], duration: 300, ease: "outQuad" });
-      }
-      if (panelRef.current) {
-        animate(panelRef.current, {
-          opacity: [0, 1],
-          translateY: [28, 0],
-          scale: [0.96, 1],
-          duration: 440,
-          ease: "outExpo",
-        });
-      }
-      if (titleRef.current) {
-        try {
-          titleSplitter = splitText(titleRef.current, { chars: true });
-          if (titleSplitter?.chars?.length) {
-            animate(titleSplitter.chars, {
-              opacity: [0, 1],
-              translateY: [18, 0],
-              duration: 840,
-              delay: stagger(40, { start: 160 }),
-              ease: "outExpo",
-            });
-          }
-        } catch {
-          // Safe fallback
-        }
-      }
-    }
-
-    return () => {
-      try {
-        titleSplitter?.revert?.();
-      } catch {
-        // Ignore cleanup mismatch
-      }
-      window.removeEventListener("wheel", preventBgWheel);
-      window.removeEventListener("keydown", onKeyDown);
-      startLenis();
-    };
-  }, [stopLenis, startLenis, handleAnimatedClose]);
-
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
     setError("");
 
@@ -147,8 +67,13 @@ export default function RuleEditorModal({ rule, onClose, onSave }) {
     let parsedActions;
     try {
       parsedConditions = JSON.parse(conditionsText);
-      if (!parsedConditions || !Array.isArray(parsedConditions.clauses)) {
-        throw new Error("conditionsJson harus memuat array 'clauses'.");
+      if (
+        !parsedConditions ||
+        !["AND", "OR"].includes(String(parsedConditions.logic || "").toUpperCase()) ||
+        !Array.isArray(parsedConditions.clauses) ||
+        parsedConditions.clauses.length === 0
+      ) {
+        throw new Error('conditionsJson wajib memuat logic ("AND"/"OR") dan array clauses non-kosong.');
       }
     } catch (err) {
       setError(`JSON conditionsJson tidak valid: ${err.message}`);
@@ -157,7 +82,7 @@ export default function RuleEditorModal({ rule, onClose, onSave }) {
 
     try {
       parsedActions = JSON.parse(actionsText);
-      if (!parsedActions || typeof parsedActions !== "object") {
+      if (!parsedActions || typeof parsedActions !== "object" || Array.isArray(parsedActions)) {
         throw new Error("actionsJson harus berupa objek JSON valid.");
       }
     } catch (err) {
@@ -166,10 +91,9 @@ export default function RuleEditorModal({ rule, onClose, onSave }) {
     }
 
     const normalizedProfileCode = profileCode === "ALL" ? null : profileCode;
-    const matchedProfile = SOFTWARE_PROFILES.find((p) => p.code === normalizedProfileCode);
+    const matchedProfile = profiles.find((p) => p.code === normalizedProfileCode);
 
-    onSave({
-      id: rule?.id || `rule-custom-${Date.now().toString(36)}`,
+    const payload = {
       profileId: matchedProfile ? matchedProfile.id : null,
       profileCode: normalizedProfileCode,
       ruleCode: ruleCode.trim().toUpperCase(),
@@ -183,36 +107,41 @@ export default function RuleEditorModal({ rule, onClose, onSave }) {
       actionsJson: parsedActions,
       recommendation: recommendation.trim(),
       isActive,
-    });
+    };
+
+    setSaving(true);
+    try {
+      await onSave(payload, rule?.id || null);
+    } catch (err) {
+      setError(err?.message || "Gagal menyimpan aturan ke backend PostgreSQL.");
+    } finally {
+      setSaving(false);
+    }
   };
 
   if (typeof document === "undefined") return null;
 
   return createPortal(
     <div
-      ref={backdropRef}
       role="presentation"
-      className="fixed inset-0 z-90 flex items-center justify-center bg-black/76 p-4 backdrop-blur-md"
+      className="fixed inset-0 z-90 flex items-center justify-center bg-black/78 p-4 backdrop-blur-md"
       onClick={(e) => {
-        if (e.target === e.currentTarget) handleAnimatedClose();
+        if (e.target === e.currentTarget) onClose();
       }}
     >
       <div
-        ref={panelRef}
         role="dialog"
         aria-modal="true"
-        aria-labelledby="rule-editor-title"
-        data-lenis-prevent
-        className="dossier-frame flex max-h-[90vh] w-full max-w-3xl flex-col bg-[#111214]/94 text-[#f7f7f1] shadow-2xl backdrop-blur-xl"
+        aria-labelledby="admin-rule-editor-title"
+        className="dossier-frame flex max-h-[90vh] w-full max-w-3xl flex-col bg-[#111214]/95 text-[#f7f7f1] shadow-2xl"
       >
         <div className="flex items-center justify-between gap-3 border-b border-[#0a0a0a] bg-[#c7ff2e] px-6 py-4 text-[#0a0a0a]">
           <div className="min-w-0">
             <p className="font-mono text-[10px] font-bold uppercase tracking-widest opacity-80">
-              VALMEDLS ADMIN // EDITOR ATURAN JSONB
+              VALMEDLS ADMIN :3001 // EDITOR ATURAN JSONB
             </p>
             <h2
-              ref={titleRef}
-              id="rule-editor-title"
+              id="admin-rule-editor-title"
               className="font-display truncate text-2xl font-extrabold uppercase tracking-[0.03em]"
             >
               {rule ? `Ubah Aturan ${rule.ruleCode}` : "Tambah Aturan Produksi Forward Chaining"}
@@ -220,7 +149,7 @@ export default function RuleEditorModal({ rule, onClose, onSave }) {
           </div>
           <button
             type="button"
-            onClick={handleAnimatedClose}
+            onClick={onClose}
             aria-label="Tutup editor aturan"
             className="btn-tactile btn-obsidian shrink-0 px-3 py-1.5 font-mono text-xs font-bold"
           >
@@ -229,7 +158,7 @@ export default function RuleEditorModal({ rule, onClose, onSave }) {
         </div>
 
         <form onSubmit={handleSubmit} className="flex flex-1 flex-col overflow-hidden">
-          <div data-modal-scroll data-lenis-prevent className="space-y-4 overflow-y-auto overscroll-contain bg-[#111214]/90 p-6 text-xs">
+          <div className="space-y-4 overflow-y-auto p-6 text-xs">
             {error && (
               <div className="border border-[#ef4444]/65 bg-[#ef4444]/15 px-4 py-2.5 text-xs font-semibold text-[#fca5a5]">
                 {error}
@@ -237,12 +166,12 @@ export default function RuleEditorModal({ rule, onClose, onSave }) {
             )}
 
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-              <label htmlFor="rule-editor-code" className="block">
+              <label htmlFor="admin-rule-code" className="block">
                 <span className="font-mono text-[10px] font-bold uppercase text-[#6f7780]">
                   Kode Aturan
                 </span>
                 <input
-                  id="rule-editor-code"
+                  id="admin-rule-code"
                   type="text"
                   value={ruleCode}
                   onChange={(e) => setRuleCode(e.target.value)}
@@ -251,12 +180,12 @@ export default function RuleEditorModal({ rule, onClose, onSave }) {
                 />
               </label>
 
-              <label htmlFor="rule-editor-name" className="block sm:col-span-2">
+              <label htmlFor="admin-rule-name" className="block sm:col-span-2">
                 <span className="font-mono text-[10px] font-bold uppercase text-[#6f7780]">
                   Nama Aturan
                 </span>
                 <input
-                  id="rule-editor-name"
+                  id="admin-rule-name"
                   type="text"
                   value={name}
                   onChange={(e) => setName(e.target.value)}
@@ -266,11 +195,9 @@ export default function RuleEditorModal({ rule, onClose, onSave }) {
               </label>
             </div>
 
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-[1.4fr_1fr_0.82fr_0.96fr_0.82fr]">
-              <div className="block">
-                <span className="font-mono text-[10px] font-bold uppercase text-[#6f7780]">
-                  Rute
-                </span>
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
+              <div>
+                <span className="font-mono text-[10px] font-bold uppercase text-[#6f7780]">Rute</span>
                 <DossierSelect
                   value={profileCode}
                   onChange={setProfileCode}
@@ -279,15 +206,13 @@ export default function RuleEditorModal({ rule, onClose, onSave }) {
                   triggerClassName="font-mono text-[11px]"
                   options={[
                     { value: "ALL", label: "ALL" },
-                    ...SOFTWARE_PROFILES.map((p) => ({ value: p.code, label: p.code })),
+                    ...profiles.map((p) => ({ value: p.code, label: p.code })),
                   ]}
                 />
               </div>
 
-              <div className="block">
-                <span className="font-mono text-[10px] font-bold uppercase text-[#6f7780]">
-                  Domain
-                </span>
+              <div>
+                <span className="font-mono text-[10px] font-bold uppercase text-[#6f7780]">Domain</span>
                 <DossierSelect
                   value={domain}
                   onChange={setDomain}
@@ -298,14 +223,12 @@ export default function RuleEditorModal({ rule, onClose, onSave }) {
                 />
               </div>
 
-              <div className="block">
-                <span className="font-mono text-[10px] font-bold uppercase text-[#6f7780]">
-                  Tier
-                </span>
+              <div>
+                <span className="font-mono text-[10px] font-bold uppercase text-[#6f7780]">Tier</span>
                 <DossierSelect
                   value={tier}
-                  onChange={(val) => setTier(Number(val))}
-                  ariaLabel="Pilih tier aturan"
+                  onChange={(v) => setTier(Number(v))}
+                  ariaLabel="Pilih tier"
                   className="mt-1.5 w-full"
                   triggerClassName="font-mono text-[11px]"
                   options={[
@@ -316,14 +239,12 @@ export default function RuleEditorModal({ rule, onClose, onSave }) {
                 />
               </div>
 
-              <div className="block">
-                <span className="font-mono text-[10px] font-bold uppercase text-[#6f7780]">
-                  Severity
-                </span>
+              <div>
+                <span className="font-mono text-[10px] font-bold uppercase text-[#6f7780]">Severity</span>
                 <DossierSelect
                   value={severity}
                   onChange={setSeverity}
-                  ariaLabel="Pilih tingkat keparahan aturan"
+                  ariaLabel="Pilih tingkat keparahan"
                   className="mt-1.5 w-full"
                   triggerClassName="font-mono text-[11px]"
                   options={[
@@ -334,12 +255,10 @@ export default function RuleEditorModal({ rule, onClose, onSave }) {
                 />
               </div>
 
-              <label htmlFor="rule-editor-salience" className="block">
-                <span className="font-mono text-[10px] font-bold uppercase text-[#6f7780]">
-                  Salience
-                </span>
+              <label htmlFor="admin-rule-salience" className="block">
+                <span className="font-mono text-[10px] font-bold uppercase text-[#6f7780]">Salience</span>
                 <input
-                  id="rule-editor-salience"
+                  id="admin-rule-salience"
                   type="number"
                   min={1}
                   max={100}
@@ -352,7 +271,7 @@ export default function RuleEditorModal({ rule, onClose, onSave }) {
             </div>
 
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <div className="block">
+              <div>
                 <span className="font-mono text-[10px] font-bold uppercase text-[#6f7780]">
                   Penanda Visual 3D
                 </span>
@@ -371,27 +290,27 @@ export default function RuleEditorModal({ rule, onClose, onSave }) {
                 />
               </div>
 
-              <label htmlFor="rule-editor-active" className="flex items-end gap-2.5 pb-2">
+              <label htmlFor="admin-rule-active" className="flex items-end gap-2.5 pb-2">
                 <input
-                  id="rule-editor-active"
+                  id="admin-rule-active"
                   type="checkbox"
                   checked={isActive}
                   onChange={(e) => setIsActive(e.target.checked)}
                   className="h-4 w-4 accent-[#c7ff2e]"
                 />
                 <span className="text-xs font-semibold text-[#f7f7f1]">
-                  Aturan Aktif (dievaluasi pada mesin Forward Chaining)
+                  Aturan Aktif (dievaluasi mesin Forward Chaining)
                 </span>
               </label>
             </div>
 
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <label htmlFor="rule-editor-conditions" className="block">
+              <label htmlFor="admin-rule-conditions" className="block">
                 <span className="font-mono text-[10px] font-bold uppercase tracking-wider text-[#6f7780]">
                   conditionsJson
                 </span>
                 <textarea
-                  id="rule-editor-conditions"
+                  id="admin-rule-conditions"
                   rows={8}
                   value={conditionsText}
                   onChange={(e) => setConditionsText(e.target.value)}
@@ -400,12 +319,12 @@ export default function RuleEditorModal({ rule, onClose, onSave }) {
                 />
               </label>
 
-              <label htmlFor="rule-editor-actions" className="block">
+              <label htmlFor="admin-rule-actions" className="block">
                 <span className="font-mono text-[10px] font-bold uppercase tracking-wider text-[#6f7780]">
                   actionsJson
                 </span>
                 <textarea
-                  id="rule-editor-actions"
+                  id="admin-rule-actions"
                   rows={8}
                   value={actionsText}
                   onChange={(e) => setActionsText(e.target.value)}
@@ -415,12 +334,12 @@ export default function RuleEditorModal({ rule, onClose, onSave }) {
               </label>
             </div>
 
-            <label htmlFor="rule-editor-recommendation" className="block">
+            <label htmlFor="admin-rule-recommendation" className="block">
               <span className="font-mono text-[10px] font-bold uppercase text-[#6f7780]">
                 Rekomendasi Perbaikan Teknis
               </span>
               <textarea
-                id="rule-editor-recommendation"
+                id="admin-rule-recommendation"
                 rows={2}
                 value={recommendation}
                 onChange={(e) => setRecommendation(e.target.value)}
@@ -433,16 +352,17 @@ export default function RuleEditorModal({ rule, onClose, onSave }) {
           <div className="flex flex-wrap items-center justify-end gap-2.5 border-t border-[#c9d0d6]/16 bg-[#0a0a0a] px-6 py-4">
             <button
               type="button"
-              onClick={handleAnimatedClose}
+              onClick={onClose}
               className="btn-tactile btn-outline px-5 py-2 font-display text-sm font-bold uppercase tracking-widest"
             >
               Batal
             </button>
             <button
               type="submit"
-              className="btn-tactile btn-lime px-6 py-2 font-display text-sm font-extrabold uppercase tracking-widest"
+              disabled={saving}
+              className="btn-tactile btn-lime px-6 py-2 font-display text-sm font-extrabold uppercase tracking-widest disabled:opacity-60"
             >
-              <span>Simpan Aturan</span>
+              <span>{saving ? "Menyimpan..." : "Simpan Aturan"}</span>
               <ButtonArrow size={17} />
             </button>
           </div>

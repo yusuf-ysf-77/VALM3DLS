@@ -1,8 +1,11 @@
 "use client";
 
-import { CornerArrowMark, CrosshairMark } from "@/components/common/DossierMarks";
+import { ButtonArrow, CornerArrowMark, CrosshairMark } from "@/components/common/DossierMarks";
+import { useLanguage } from "@/lib/i18n/LanguageContext";
 
 export default function RouteSelector({ profiles, selectedCode, onSelect }) {
+  const { t } = useLanguage();
+
   return (
     <section
       aria-labelledby="route-selector-heading"
@@ -19,11 +22,11 @@ export default function RouteSelector({ profiles, selectedCode, onSelect }) {
             id="route-selector-heading"
             className="font-display text-lg font-extrabold uppercase tracking-[0.06em] text-[#f7f7f1]"
           >
-            Routing Gate Bolak-Balik
+            {t.validate.routeHeader}
           </h2>
         </div>
         <span className="flex items-center gap-2 font-mono text-[10px] font-bold uppercase tracking-[0.14em] text-[#6f7780]">
-          <span>04 TERKUNCI {"//"}</span>
+          <span>{t.validate.routeLocked}</span>
           <CrosshairMark size={18} className="text-[#c7ff2e]" />
         </span>
       </div>
@@ -46,22 +49,26 @@ export default function RouteSelector({ profiles, selectedCode, onSelect }) {
             >
               <div className="w-full">
                 <div className="flex items-center justify-between gap-2 font-mono text-[10px]">
-                  <span className={`font-bold tracking-wider ${active ? "text-[#0a0a0a]" : "text-[#c7ff2e]"}`}>
+                  <span
+                    className={`font-bold tracking-wider ${
+                      active ? "text-[#0a0a0a]" : "text-[#c7ff2e]"
+                    }`}
+                  >
                     GATE 0{idx + 1}
                   </span>
                   <span
                     className={`px-1.5 py-0.5 text-[9px] font-bold ${
-                      active
-                        ? "bg-[#0a0a0a] text-[#c7ff2e]"
-                        : "bg-[#f7f7f1] text-[#0a0a0a]"
+                      active ? "bg-[#0a0a0a] text-[#c7ff2e]" : "bg-[#f7f7f1] text-[#0a0a0a]"
                     }`}
                   >
                     {profile.normalConvention}
                   </span>
                 </div>
 
-                <p className="font-display mt-3 text-xl font-extrabold uppercase leading-[1.02] tracking-[0.02em]">
-                  {profile.sourceSoftware} → {profile.targetSoftware}
+                <p className="font-display mt-3 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xl font-extrabold uppercase leading-[1.08] tracking-[0.02em]">
+                  <span>{profile.sourceSoftware}</span>
+                  <ButtonArrow size={17} className="inline-block shrink-0" />
+                  <span>{profile.targetSoftware}</span>
                 </p>
                 <p
                   className={`mt-1 break-all font-mono text-[10px] ${

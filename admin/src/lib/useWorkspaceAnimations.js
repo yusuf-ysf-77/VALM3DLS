@@ -1,0 +1,154 @@
+"use client";
+
+import { useEffect } from "react";
+import gsap from "gsap";
+import { ScrollTrigger } from "gsap/ScrollTrigger";
+import { animate, splitText, stagger } from "animejs";
+
+gsap.registerPlugin(ScrollTrigger);
+
+export function useWorkspaceAnimations(containerRef, depsKey = "admin", titleKey = "") {
+  useEffect(() => {
+    const root = containerRef?.current;
+    if (!root || typeof window === "undefined") return undefined;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return undefined;
+
+    const triggers = [];
+
+    const blocks = Array.from(root.querySelectorAll("[data-scroll-reveal]"));
+    blocks.forEach((block, idx) => {
+      const rect = block.getBoundingClientRect();
+      const inInitialViewport = rect.top < window.innerHeight * 0.92;
+
+      if (inInitialViewport) {
+        gsap.fromTo(
+          block,
+          { opacity: 0, y: 32 },
+          {
+            opacity: 1,
+            y: 0,
+            duration: 1.15,
+            delay: Math.min(idx * 0.14, 0.56),
+            ease: "power3.out",
+            clearProps: "transform",
+          }
+        );
+      } else {
+        gsap.set(block, { opacity: 0, y: 40 });
+        const tween = gsap.to(block, {
+          opacity: 1,
+          y: 0,
+          duration: 1.22,
+          ease: "power3.out",
+          clearProps: "transform",
+          scrollTrigger: {
+            trigger: block,
+            start: "top 90%",
+            once: true,
+          },
+        });
+        if (tween.scrollTrigger) triggers.push(tween.scrollTrigger);
+      }
+    });
+
+    const groups = Array.from(root.querySelectorAll("[data-scroll-stagger]"));
+    groups.forEach((group) => {
+      const items = Array.from(group.querySelectorAll("[data-scroll-item]"));
+      if (!items.length) return;
+
+      const rect = group.getBoundingClientRect();
+      if (rect.top < window.innerHeight * 0.92) {
+        gsap.fromTo(
+          items,
+          { opacity: 0, y: 26 },
+          {
+            opacity: 1,
+            y: 0,
+            duration: 1.05,
+            stagger: 0.08,
+            ease: "power3.out",
+            clearProps: "transform",
+          }
+        );
+      } else {
+        gsap.set(items, { opacity: 0, y: 34 });
+        const tween = gsap.to(items, {
+          opacity: 1,
+          y: 0,
+          duration: 1.1,
+          stagger: 0.1,
+          ease: "power3.out",
+          clearProps: "transform",
+          scrollTrigger: {
+            trigger: group,
+            start: "top 88%",
+            once: true,
+          },
+        });
+        if (tween.scrollTrigger) triggers.push(tween.scrollTrigger);
+      }
+    });
+
+    ScrollTrigger.refresh();
+
+    return () => {
+      triggers.forEach((t) => t.kill());
+    };
+  }, [containerRef, depsKey]);
+
+  // Dedicated 1-by-1 character reveal (never reverts onComplete — zero kerning snap!)
+  useEffect(() => {
+    const root = containerRef?.current;
+    if (!root || typeof window === "undefined") return undefined;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return undefined;
+
+    const triggers = [];
+    const splitters = [];
+
+    const slowCharEls = Array.from(root.querySelectorAll("[data-text-slow-chars]"));
+    slowCharEls.forEach((el) => {
+      try {
+        const sp = splitText(el, { chars: true });
+        if (!sp?.chars?.length) return;
+        splitters.push(sp);
+        gsap.set(sp.chars, { opacity: 0, y: 24 });
+
+        const runSlowChars = () => {
+          animate(sp.chars, {
+            opacity: [0, 1],
+            translateY: [24, 0],
+            duration: 920,
+            delay: stagger(38, { start: 140 }),
+            ease: "outExpo",
+          });
+        };
+
+        const rect = el.getBoundingClientRect();
+        if (rect.top < window.innerHeight * 0.92) {
+          runSlowChars();
+        } else {
+          const st = ScrollTrigger.create({
+            trigger: el,
+            start: "top 90%",
+            once: true,
+            onEnter: runSlowChars,
+          });
+          triggers.push(st);
+        }
+      } catch {
+        // Safe fallback
+      }
+    });
+
+    return () => {
+      triggers.forEach((t) => t.kill());
+      splitters.forEach((s) => {
+        try {
+          s?.revert?.();
+        } catch {
+          // Ignore cleanup mismatch
+        }
+      });
+    };
+  }, [containerRef, depsKey, titleKey]);
+}

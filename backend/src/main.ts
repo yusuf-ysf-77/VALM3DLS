@@ -10,9 +10,20 @@ async function bootstrap() {
   const configService = app.get(ConfigService);
 
   const port = Number(configService.get<string>('PORT') || 4000);
-  const configuredOrigin = configService.get<string>('FRONTEND_ORIGIN') || 'http://localhost:3000';
+  const frontendOrigin =
+    configService.get<string>('FRONTEND_ORIGIN') || 'http://localhost:3000';
+  const adminOrigin =
+    configService.get<string>('ADMIN_ORIGIN') || 'http://localhost:3001';
+
   const allowedOrigins = Array.from(
-    new Set([configuredOrigin, 'http://localhost:3000', 'http://127.0.0.1:3000']),
+    new Set([
+      frontendOrigin.trim().replace(/\/+$/, ''),
+      adminOrigin.trim().replace(/\/+$/, ''),
+      'http://localhost:3000',
+      'http://127.0.0.1:3000',
+      'http://localhost:3001',
+      'http://127.0.0.1:3001',
+    ]),
   );
 
   app.use(json({ limit: '5mb' }));
@@ -20,7 +31,12 @@ async function bootstrap() {
 
   app.enableCors({
     origin: (origin, callback) => {
-      if (!origin || allowedOrigins.includes(origin)) {
+      if (!origin) {
+        callback(null, true);
+        return;
+      }
+      const normalized = origin.trim().replace(/\/+$/, '');
+      if (allowedOrigins.includes(normalized)) {
         callback(null, true);
         return;
       }
@@ -45,7 +61,9 @@ async function bootstrap() {
   app.useGlobalFilters(new PrismaExceptionFilter());
 
   await app.listen(port);
-  console.log(`[VALMEDLS Backend] RESTful API berjalan di http://localhost:${port}/api`);
+  console.log(
+    `[VALMEDLS Backend] RESTful API berjalan di http://localhost:${port}/api (User: ${frontendOrigin}, Admin: ${adminOrigin})`,
+  );
 }
 
 bootstrap();

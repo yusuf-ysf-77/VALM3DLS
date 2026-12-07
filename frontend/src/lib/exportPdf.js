@@ -1,10 +1,9 @@
 /**
- * VALMEDLS — Export Validation Report to Printable PDF Document
- * Generates a structured technical diagnostic report with VALMEDLS branding
- * and opens the browser's print-to-PDF dialog cleanly without external bloat.
+ * VALMEDLS — Bilingual Printable PDF Report Export (ID | EN)
  */
 
 import { generateOverallSummaryParagraph, getDetailedRepairGuide } from "./diagnosticSummary";
+import { localizeDefect, localizeTraceLog } from "./i18n/ruleTranslationsEn";
 
 function escapeHtml(value) {
   return String(value ?? "")
@@ -14,10 +13,12 @@ function escapeHtml(value) {
     .replace(/"/g, "&quot;");
 }
 
-export function buildPrintableReportHtml(session) {
-  const defects = session.defects || [];
-  const traceLogs = session.traceLogs || [];
-  const overallParagraph = generateOverallSummaryParagraph(session);
+export function buildPrintableReportHtml(session, lang = "id") {
+  const isEn = lang === "en";
+  const locale = isEn ? "en-US" : "id-ID";
+  const defects = (session.defects || []).map((d) => localizeDefect(d, lang));
+  const traceLogs = (session.traceLogs || []).map((t) => localizeTraceLog(t, lang));
+  const overallParagraph = generateOverallSummaryParagraph(session, lang);
   const criticalCount = defects.filter((d) => d.severity === "CRITICAL").length;
   const warningCount = defects.filter((d) => d.severity === "WARNING").length;
   const infoCount = defects.filter((d) => d.severity === "INFO").length;
@@ -30,10 +31,14 @@ export function buildPrintableReportHtml(session) {
 
   const defectRows =
     defects.length === 0
-      ? `<tr><td colspan="5" style="text-align:center;color:#475569;padding:14px;">Tidak ditemukan cacat teknis. Aset memenuhi seluruh aturan rute terpilih.</td></tr>`
+      ? `<tr><td colspan="5" style="text-align:center;color:#475569;padding:14px;">${
+          isEn
+            ? "Zero technical defects detected. Asset conforms to all active route rules."
+            : "Tidak ditemukan cacat teknis. Aset memenuhi seluruh aturan rute terpilih."
+        }</td></tr>`
       : defects
           .map((d) => {
-            const guide = getDetailedRepairGuide(d, session.profile);
+            const guide = getDetailedRepairGuide(d, session.profile, lang);
             const stepHtml = guide.steps
               .map((step, i) => `<div><strong>${i + 1}.</strong> ${escapeHtml(step)}</div>`)
               .join("");
@@ -42,8 +47,12 @@ export function buildPrintableReportHtml(session) {
             <td class="mono">${escapeHtml(d.ruleCode)}</td>
             <td class="mono">${escapeHtml(d.domain)}</td>
             <td><span class="sev sev-${escapeHtml(d.severity)}">${escapeHtml(d.severity)}</span></td>
-            <td><strong>${escapeHtml(d.ruleName || d.ruleCode)}</strong><br/>${escapeHtml(d.message)}<br/><em style="color:#475569;">Dampak: ${escapeHtml(guide.impact)}</em></td>
-            <td>${stepHtml}<div style="margin-top:4px;color:#059669;"><strong>Verifikasi:</strong> ${escapeHtml(guide.verify)}</div></td>
+            <td><strong>${escapeHtml(d.ruleName || d.ruleCode)}</strong><br/>${escapeHtml(d.message)}<br/><em style="color:#475569;">${
+              isEn ? "Impact" : "Dampak"
+            }: ${escapeHtml(guide.impact)}</em></td>
+            <td>${stepHtml}<div style="margin-top:4px;color:#059669;"><strong>${
+              isEn ? "Verify" : "Verifikasi"
+            }:</strong> ${escapeHtml(guide.verify)}</div></td>
           </tr>`;
           })
           .join("");
@@ -65,24 +74,47 @@ export function buildPrintableReportHtml(session) {
   const metrics = session.metricsJson || {};
   const metricEntries = [
     ["Mesh Count", metrics.mesh_count ?? "-"],
-    ["Vertex Count", metrics.vertex_count?.toLocaleString("id-ID") ?? "-"],
-    ["Triangle Count", session.triangleCount?.toLocaleString("id-ID") ?? "-"],
+    ["Vertex Count", metrics.vertex_count?.toLocaleString(locale) ?? "-"],
+    ["Triangle Count", session.triangleCount?.toLocaleString(locale) ?? "-"],
     ["Non-Manifold Edges", metrics.non_manifold_edges ?? 0],
     ["Zero-Area Faces", metrics.zero_area_faces ?? 0],
-    ["Inverted Normals Ratio", metrics.inverted_normals_ratio != null ? `${(metrics.inverted_normals_ratio * 100).toFixed(1)}%` : "-"],
+    [
+      "Inverted Normals Ratio",
+      metrics.inverted_normals_ratio != null
+        ? `${(metrics.inverted_normals_ratio * 100).toFixed(1)}%`
+        : "-",
+    ],
     ["Max BBox Extent", metrics.max_bbox_extent ?? "-"],
     ["UV Channels", metrics.uv_channel_count ?? "-"],
     ["Material Count", metrics.material_count ?? "-"],
-    ["Max Texture Res", metrics.max_texture_resolution ? `${metrics.max_texture_resolution} px` : "-"],
-    ["Rigged / Max Influences", metrics.is_rigged ? `Ya (${metrics.max_bone_influences_per_vertex || 0} tulang)` : "Static Mesh"],
-    ["Mode Cepat (>500K)", session.fastMode ? "AKTIF (3D Nonaktif)" : "Normal"],
+    [
+      "Max Texture Res",
+      metrics.max_texture_resolution ? `${metrics.max_texture_resolution} px` : "-",
+    ],
+    [
+      "Rigged / Max Influences",
+      metrics.is_rigged
+        ? `${isEn ? "Yes" : "Ya"} (${metrics.max_bone_influences_per_vertex || 0} ${
+            isEn ? "bones" : "tulang"
+          })`
+        : "Static Mesh",
+    ],
+    [
+      isEn ? "Fast Mode (>500K)" : "Mode Cepat (>500K)",
+      session.fastMode ? (isEn ? "ACTIVE (3D Off)" : "AKTIF (3D Nonaktif)") : "Normal",
+    ],
   ];
 
+  const logoUrl =
+    typeof window !== "undefined" && window.location?.origin
+      ? `${window.location.origin}/logo.png`
+      : "/logo.png";
+
   return `<!DOCTYPE html>
-<html lang="id">
+<html lang="${isEn ? "en" : "id"}">
 <head>
   <meta charset="UTF-8" />
-  <title>VALMEDLS — Laporan Validasi ${escapeHtml(session.fileName)}</title>
+  <title>VALMEDLS — ${isEn ? "Validation Report" : "Laporan Validasi"} ${escapeHtml(session.fileName)}</title>
   <style>
     @page { size: A4; margin: 16mm; }
     * { box-sizing: border-box; }
@@ -112,9 +144,16 @@ export function buildPrintableReportHtml(session) {
 </head>
 <body>
   <header>
-    <div>
-      <p class="brand">VALM<span class="brand-e">E</span>DLS</p>
-      <div class="subtitle">Laporan Diagnostik Validasi Aset 3D Lintas-Software — Mesin Inferensi Forward Chaining</div>
+    <div style="display:flex;align-items:center;gap:12px;">
+      <img src="${escapeHtml(logoUrl)}" alt="VALMEDLS Logo" style="width:40px;height:40px;object-fit:cover;display:block;flex-shrink:0;" />
+      <div>
+        <p class="brand">VALM<span class="brand-e">E</span>DLS</p>
+        <div class="subtitle">${
+          isEn
+            ? "Cross-Software 3D Asset Diagnostic Report — Forward Chaining Inference Engine"
+            : "Laporan Diagnostik Validasi Aset 3D Lintas-Software — Mesin Inferensi Forward Chaining"
+        }</div>
+      </div>
     </div>
     <div>
       <div class="verdict">${escapeHtml(session.overallStatus)}</div>
@@ -123,16 +162,16 @@ export function buildPrintableReportHtml(session) {
   </header>
 
   <section class="meta-grid">
-    <div class="meta-cell"><div class="meta-label">Berkas Aset 3D</div><div class="meta-val mono">${escapeHtml(session.fileName)}</div></div>
-    <div class="meta-cell"><div class="meta-label">Rute Perpindahan</div><div class="meta-val">${escapeHtml(session.profile?.name || session.profileCode || "-")}</div></div>
-    <div class="meta-cell"><div class="meta-label">Format / Ukuran</div><div class="meta-val mono">${escapeHtml(session.fileFormat)} · ${Number(session.fileSizeMb || 0).toFixed(2)} MB</div></div>
-    <div class="meta-cell"><div class="meta-label">Ringkasan Temuan</div><div class="meta-val mono">${criticalCount} CRIT · ${warningCount} WARN · ${infoCount} INFO</div></div>
+    <div class="meta-cell"><div class="meta-label">${isEn ? "3D Asset File" : "Berkas Aset 3D"}</div><div class="meta-val mono">${escapeHtml(session.fileName)}</div></div>
+    <div class="meta-cell"><div class="meta-label">${isEn ? "Exchange Route" : "Rute Perpindahan"}</div><div class="meta-val">${escapeHtml(session.profile?.name || session.profileCode || "-")}</div></div>
+    <div class="meta-cell"><div class="meta-label">${isEn ? "Format / Size" : "Format / Ukuran"}</div><div class="meta-val mono">${escapeHtml(session.fileFormat)} · ${Number(session.fileSizeMb || 0).toFixed(2)} MB</div></div>
+    <div class="meta-cell"><div class="meta-label">${isEn ? "Findings Summary" : "Ringkasan Temuan"}</div><div class="meta-val mono">${criticalCount} CRIT · ${warningCount} WARN · ${infoCount} INFO</div></div>
   </section>
 
-  <h2>Ringkasan Eksekutif Validasi</h2>
+  <h2>${isEn ? "Executive Validation Summary" : "Ringkasan Eksekutif Validasi"}</h2>
   <p style="border-left:3px solid #0A0A0A;padding:8px 12px;background:#F8FAFC;margin:0 0 14px;line-height:1.55;">${escapeHtml(overallParagraph)}</p>
 
-  <h2>1. Metrik 5 Domain & Konvensi Rute</h2>
+  <h2>1. ${isEn ? "5-Domain Metrics & Route Conventions" : "Metrik 5 Domain & Konvensi Rute"}</h2>
   <div class="metrics-grid">
     ${metricEntries
       .map(
@@ -142,26 +181,26 @@ export function buildPrintableReportHtml(session) {
       .join("")}
   </div>
 
-  <h2>2. Daftar Temuan Cacat & Rekomendasi Perbaikan (${defects.length})</h2>
+  <h2>2. ${isEn ? "Detected Defects & Repair Steps" : "Daftar Temuan Cacat & Rekomendasi Perbaikan"} (${defects.length})</h2>
   <table>
     <thead>
       <tr>
-        <th style="width:10%">Kode</th>
+        <th style="width:10%">${isEn ? "Code" : "Kode"}</th>
         <th style="width:11%">Domain</th>
-        <th style="width:11%">Tingkat</th>
-        <th style="width:34%">Temuan Diagnostik</th>
-        <th style="width:34%">Langkah Perbaikan Teknis</th>
+        <th style="width:11%">${isEn ? "Severity" : "Tingkat"}</th>
+        <th style="width:34%">${isEn ? "Diagnostic Finding" : "Temuan Diagnostik"}</th>
+        <th style="width:34%">${isEn ? "Repair Steps" : "Langkah Perbaikan Teknis"}</th>
       </tr>
     </thead>
     <tbody>${defectRows}</tbody>
   </table>
 
-  <h2>3. Explanation Facility — Inference Trace Log (${traceLogs.length} Siklus)</h2>
+  <h2>3. Explanation Facility — Inference Trace Log (${traceLogs.length} ${isEn ? "Cycles" : "Siklus"})</h2>
   <table>
     <thead>
       <tr>
         <th style="width:7%">Step</th>
-        <th style="width:11%">Aturan</th>
+        <th style="width:11%">${isEn ? "Rule" : "Aturan"}</th>
         <th style="width:6%">Tier</th>
         <th style="width:11%">Sal / Spec</th>
         <th style="width:30%">Conflict Set</th>
@@ -172,19 +211,18 @@ export function buildPrintableReportHtml(session) {
   </table>
 
   <footer>
-    <span>VALMEDLS — Validasi Aset 3D Lintas-Software (65 Aturan Forward Chaining)</span>
-    <span class="mono">Dicetak: ${escapeHtml(new Date().toLocaleString("id-ID"))} · Waktu Inferensi: ${escapeHtml(session.processingMs)} ms</span>
+    <span>VALMEDLS — ${isEn ? "Cross-Software 3D Asset Validation (65 Forward Chaining Rules)" : "Validasi Aset 3D Lintas-Software (65 Aturan Forward Chaining)"}</span>
+    <span class="mono">${isEn ? "Printed" : "Dicetak"}: ${escapeHtml(new Date().toLocaleString(locale))} · ${isEn ? "Inference Time" : "Waktu Inferensi"}: ${escapeHtml(session.processingMs)} ms</span>
   </footer>
 </body>
 </html>`;
 }
 
-export function exportSessionToPdf(session) {
+export function exportSessionToPdf(session, lang = "id") {
   if (!session || typeof window === "undefined") return;
-  const html = buildPrintableReportHtml(session);
+  const html = buildPrintableReportHtml(session, lang);
   const printWindow = window.open("", "_blank", "width=960,height=780");
   if (!printWindow) {
-    // Fallback via hidden iframe if popup blocked
     const iframe = document.createElement("iframe");
     iframe.style.position = "fixed";
     iframe.style.right = "0";

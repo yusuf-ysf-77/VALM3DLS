@@ -1,25 +1,23 @@
 /**
- * VALMEDLS — Diagnostic Summary & Step-by-Step Repair Guide Generator
- * Produces:
- * 1) A comprehensive 1-paragraph Indonesian executive summary for any validation session.
- * 2) Clear, structured multi-step technical repair guidance per defect (Impact, Numbered Steps, Verification).
+ * VALMEDLS — Bilingual Diagnostic Summary & Step-by-Step Repair Guide Generator (ID | EN)
  */
 
-import { DOMAIN_LABELS } from "@/mock/mockData";
+import { DOMAIN_LABELS_BY_LANG } from "@/lib/i18n/translations";
+import { localizeDefect } from "@/lib/i18n/ruleTranslationsEn";
 
-/**
- * Generates a cohesive 1-paragraph overall explanation covering asset profile,
- * Forward Chaining verdict, affected domains, operational safeguards, and prioritized next action.
- */
-export function generateOverallSummaryParagraph(session) {
+export function generateOverallSummaryParagraph(session, lang = "id") {
   if (!session) return "";
 
+  const isEn = lang === "en";
+  const domainMap = DOMAIN_LABELS_BY_LANG[lang] || DOMAIN_LABELS_BY_LANG.id;
   const defects = session.defects || [];
   const traceCount = session.traceLogs?.length || 0;
-  const profileName = session.profile?.name || session.profileCode || "rute terpilih";
-  const fileName = session.fileName || "aset 3D";
+  const profileName =
+    session.profile?.name || session.profileCode || (isEn ? "selected route" : "rute terpilih");
+  const fileName = session.fileName || (isEn ? "3D asset" : "aset 3D");
   const format = session.fileFormat || "3D";
-  const triFormatted = (session.triangleCount || 0).toLocaleString("id-ID");
+  const locale = isEn ? "en-US" : "id-ID";
+  const triFormatted = (session.triangleCount || 0).toLocaleString(locale);
   const sizeFormatted = Number(session.fileSizeMb || 0).toFixed(2);
 
   const criticalDefects = defects.filter((d) => d.severity === "CRITICAL");
@@ -31,281 +29,209 @@ export function generateOverallSummaryParagraph(session) {
     new Set(
       defects
         .filter((d) => d.domain && d.domain !== "DECISION")
-        .map((d) => DOMAIN_LABELS[d.domain] || d.domain)
+        .map((d) => domainMap[d.domain] || d.domain)
     )
   );
 
   const domainText =
     affectedDomains.length > 0
       ? affectedDomains.join(", ")
-      : "seluruh 5 domain validasi";
+      : isEn
+        ? "all 5 validation domains"
+        : "seluruh 5 domain validasi";
+
+  if (isEn) {
+    const fastModeSentence = session.fastMode
+      ? " Because polygon density exceeds 500,000 triangles, Fast Mode (R-SYS-05) was automatically activated and 3D preview was disabled to protect browser heap memory."
+      : "";
+
+    if (session.overallStatus === "PASS") {
+      return `Based on VALMEDLS Forward Chaining evaluation across ${traceCount} inference cycles for route ${profileName}, ${fileName} (${format}, ${sizeFormatted} MB, ${triFormatted} triangles) is rated PRODUCTION READY (PASS) with zero critical defects or warnings.${fastModeSentence} All 5 technical validation domains (Geometry, Scale & Transforms, UV & Lightmap, PBR Materials, and Rigging) conform to the target conventions (${session.profile?.unitScale ?? 1}x scale, ${session.profile?.upAxis ?? "+Z"} up-axis, ${session.profile?.normalConvention ?? "OPENGL"} normals) and are safe to import directly.`;
+    }
+
+    if (session.overallStatus === "WARNING") {
+      const firstWarn = warningDefects[0]?.ruleCode
+        ? ` (top priority: ${warningDefects[0].ruleCode})`
+        : "";
+      return `Based on VALMEDLS Forward Chaining evaluation across ${traceCount} inference cycles for route ${profileName}, ${fileName} (${format}, ${sizeFormatted} MB, ${triFormatted} triangles) is rated CONDITIONAL PASS (WARNING) — zero critical defects were found, but ${warningDefects.length} warnings and ${infoDefects.length} informational notices remain in ${domainText}.${fastModeSentence} The asset is importable, though resolving the repair steps below${firstWarn} is strongly recommended to prevent shading or performance issues.`;
+    }
+
+    const chainNote =
+      tier2Defects.length > 0
+        ? ` The inference engine also detected ${tier2Defects.length} Tier-2 compound risks (${tier2Defects
+            .map((d) => d.ruleCode)
+            .join(", ")}) that can break rendering, collisions, or physics assets upon import.`
+        : "";
+    const topPriorities = criticalDefects
+      .slice(0, 3)
+      .map((d) => d.ruleCode)
+      .join(", ");
+
+    return `Based on VALMEDLS Forward Chaining evaluation across ${traceCount} inference cycles for route ${profileName}, ${fileName} (${format}, ${sizeFormatted} MB, ${triFormatted} triangles) is rated NOT READY FOR IMPORT (FAIL) due to ${criticalDefects.length} critical defects, ${warningDefects.length} warnings, and ${infoDefects.length} notices across ${domainText}.${fastModeSentence}${chainNote} Before importing into ${session.profile?.targetSoftware || "the target engine"}, resolve every CRITICAL issue in priority order starting from (${topPriorities || "critical list below"}), then re-export and re-validate until PASS.`;
+  }
 
   const fastModeSentence = session.fastMode
-    ? ` Karena kepadatan poligon melampaui 500.000 segitiga, sistem otomatis mengaktifkan Mode Cepat (R-SYS-05) dan menonaktifkan pratinjau 3D demi menjaga kestabilan memori peramban.`
+    ? " Karena kepadatan poligon melampaui 500.000 segitiga, sistem otomatis mengaktifkan Mode Cepat (R-SYS-05) dan menonaktifkan pratinjau 3D demi menjaga kestabilan memori peramban."
     : "";
 
   if (session.overallStatus === "PASS") {
-    return (
-      `Berdasarkan evaluasi mesin Forward Chaining VALMEDLS melalui ${traceCount} siklus inferensi untuk rute ${profileName}, berkas ${fileName} (${format}, ${sizeFormatted} MB, ${triFormatted} segitiga) dinyatakan LAYAK PRODUKSI (PASS) tanpa temuan cacat kritis maupun peringatan teknis.${fastModeSentence} Seluruh parameter pada 5 domain utama (Geometri & Topologi, Skala & Transformasi, Koordinat UV & Lightmap, Material PBR & Normal Map, serta Rigging & Skinning) telah memenuhi konvensi perangkat lunak tujuan (${session.profile?.unitScale ?? 1}x skala, sumbu ${session.profile?.upAxis ?? "+Z"}, normal ${session.profile?.normalConvention ?? "OPENGL"}), sehingga aset dapat langsung diimpor ke proyek produksi dengan aman.`
-    );
+    return `Berdasarkan evaluasi mesin Forward Chaining VALMEDLS melalui ${traceCount} siklus inferensi untuk rute ${profileName}, berkas ${fileName} (${format}, ${sizeFormatted} MB, ${triFormatted} segitiga) dinyatakan LAYAK PRODUKSI (PASS) tanpa temuan cacat kritis maupun peringatan teknis.${fastModeSentence} Seluruh parameter pada 5 domain utama (Geometri & Topologi, Skala & Transformasi, Koordinat UV & Lightmap, Material PBR & Normal Map, serta Rigging & Skinning) telah memenuhi konvensi perangkat lunak tujuan (${session.profile?.unitScale ?? 1}x skala, sumbu ${session.profile?.upAxis ?? "+Z"}, normal ${session.profile?.normalConvention ?? "OPENGL"}), sehingga aset dapat langsung diimpor ke proyek produksi dengan aman.`;
   }
 
   if (session.overallStatus === "WARNING") {
-    const firstWarn = warningDefects[0]?.ruleCode ? ` (prioritas awal: ${warningDefects[0].ruleCode})` : "";
-    return (
-      `Berdasarkan evaluasi mesin Forward Chaining VALMEDLS melalui ${traceCount} siklus inferensi untuk rute ${profileName}, berkas ${fileName} (${format}, ${sizeFormatted} MB, ${triFormatted} segitiga) dinyatakan LAYAK BERSYARAT (WARNING) karena bebas dari cacat kritis namun masih memuat ${warningDefects.length} peringatan dan ${infoDefects.length} catatan informasi pada domain ${domainText}.${fastModeSentence} Aset secara teknis tetap dapat diimpor ke perangkat lunak tujuan, tetapi sangat disarankan menindaklanjuti panduan perbaikan di bawah${firstWarn} agar tidak muncul penurunan kualitas shading, ketidaksesuaian peta normal, ataupun beban performa di tahap produksi.`
-    );
+    const firstWarn = warningDefects[0]?.ruleCode
+      ? ` (prioritas awal: ${warningDefects[0].ruleCode})`
+      : "";
+    return `Berdasarkan evaluasi mesin Forward Chaining VALMEDLS melalui ${traceCount} siklus inferensi untuk rute ${profileName}, berkas ${fileName} (${format}, ${sizeFormatted} MB, ${triFormatted} segitiga) dinyatakan LAYAK BERSYARAT (WARNING) karena bebas dari cacat kritis namun masih memuat ${warningDefects.length} peringatan dan ${infoDefects.length} catatan informasi pada domain ${domainText}.${fastModeSentence} Aset secara teknis tetap dapat diimpor ke perangkat lunak tujuan, tetapi sangat disarankan menindaklanjuti panduan perbaikan di bawah${firstWarn} agar tidak muncul penurunan kualitas shading, ketidaksesuaian peta normal, ataupun beban performa di tahap produksi.`;
   }
 
-  // FAIL verdict
   const chainNote =
     tier2Defects.length > 0
       ? ` Mesin inferensi juga mendeteksi ${tier2Defects.length} risiko gabungan Tingkat 2 (${tier2Defects
           .map((d) => d.ruleCode)
           .join(", ")}) yang dapat memicu kegagalan rendering, collision, atau physics asset saat diimpor.`
       : "";
-
   const topPriorities = criticalDefects
     .slice(0, 3)
     .map((d) => d.ruleCode)
     .join(", ");
 
-  return (
-    `Berdasarkan evaluasi mesin Forward Chaining VALMEDLS melalui ${traceCount} siklus inferensi untuk rute ${profileName}, berkas ${fileName} (${format}, ${sizeFormatted} MB, ${triFormatted} segitiga) dinyatakan TIDAK LAYAK IMPOR (FAIL) karena ditemukan ${criticalDefects.length} cacat kritis, ${warningDefects.length} peringatan, dan ${infoDefects.length} informasi yang tersebar pada domain ${domainText}.${fastModeSentence}${chainNote} Sebelum mengimpor aset ke ${session.profile?.targetSoftware || "software tujuan"}, selesaikan seluruh temuan berstatus CRITICAL secara berurutan dimulai dari aturan berprioritas tertinggi (${topPriorities || "daftar kritis di bawah"}), lalu ekspor ulang berkas dan lakukan validasi kembali di VALMEDLS hingga mencapai status PASS.`
-  );
+  return `Berdasarkan evaluasi mesin Forward Chaining VALMEDLS melalui ${traceCount} siklus inferensi untuk rute ${profileName}, berkas ${fileName} (${format}, ${sizeFormatted} MB, ${triFormatted} segitiga) dinyatakan TIDAK LAYAK IMPOR (FAIL) karena ditemukan ${criticalDefects.length} cacat kritis, ${warningDefects.length} peringatan, dan ${infoDefects.length} informasi yang tersebar pada domain ${domainText}.${fastModeSentence}${chainNote} Sebelum mengimpor aset ke ${session.profile?.targetSoftware || "software tujuan"}, selesaikan seluruh temuan berstatus CRITICAL secara berurutan dimulai dari aturan berprioritas tertinggi (${topPriorities || "daftar kritis di bawah"}), lalu ekspor ulang berkas dan lakukan validasi kembali di VALMEDLS hingga mencapai status PASS.`;
 }
 
-/**
- * Specific structured repair details for high-impact rules, with smart fallback
- * for all 65 rules so EVERY defect has clear Impact + Numbered Steps + Verification.
- */
-const RULE_GUIDES = {
+const RULE_GUIDES_ID = {
   "R-SCL-01": {
     impact:
-      "Skala negatif (-X/-Y/-Z) membalik determinan matriks transformasi sehingga arah urutan titik segitiga (winding order) terbalik dan permukaan mesh terlihat transparan dari luar di game engine.",
+      "Skala negatif (-X/-Y/-Z) membalik determinan matriks transformasi sehingga urutan winding order segitiga terbalik dan mesh terlihat transparan dari luar.",
     steps: [
-      "Buka berkas sumber di Blender dalam Object Mode, lalu pilih objek mesh yang terdampak.",
-      "Tekan Ctrl + A lalu pilih Apply -> Scale hingga seluruh nilai Scale di panel Transform (N) berubah menjadi (1.000, 1.000, 1.000).",
-      "Masuk ke Edit Mode (Tab), tekan A untuk memilih seluruh permukaan, lalu tekan Shift + N (Mesh -> Normals -> Recalculate Outside).",
-      "Ekspor ulang berkas ke format .fbx atau .glb dengan opsi Apply Transform aktif.",
+      "Buka berkas sumber di Blender dalam Object Mode, lalu pilih objek mesh terdampak.",
+      "Tekan Ctrl + A lalu pilih Apply -> Scale hingga nilai Scale menjadi (1.000, 1.000, 1.000).",
+      "Masuk Edit Mode (Tab), tekan A, lalu tekan Shift + N (Mesh -> Normals -> Recalculate Outside).",
+      "Ekspor ulang berkas ke .fbx atau .glb dengan Apply Transform aktif.",
     ],
-    verify:
-      "Aktifkan Viewport Overlays -> Face Orientation di Blender; pastikan seluruh sisi luar objek berwarna biru penuh (bukan merah).",
-  },
-  "R-SCL-03": {
-    impact:
-      "Unreal Engine 5 bekerja dalam satuan sentimeter (1 unit = 1 cm), sedangkan Blender memakai meter (1 unit = 1 m). Tanpa penyesuaian skala 100x, objek tampil 100 kali lebih kecil di UE5 dan merusak simulasi physics/collision.",
-    steps: [
-      "Di Blender, buka tab Scene Properties -> Units -> atur Unit System ke Metric dan Unit Scale ke 0.01 (Centimeters).",
-      "Skalakan ulang objek agar dimensi fisiknya akurat dalam sentimeter, lalu tekan Ctrl + A -> Apply -> All Transforms.",
-      "Saat mengekspor FBX (File -> Export -> FBX), pastikan Transform Scale = 1.00 dan Apply Scalings = FBX All.",
-    ],
-    verify:
-      "Periksa panel Dimensions (N) di Blender sebelum ekspor, pastikan dimensi X/Y/Z sesuai ukuran riil objek dalam sentimeter.",
-  },
-  "R-SCL-05": {
-    impact:
-      "Aset dari Unreal Engine 5 bersatuan sentimeter akan membesar 100 kali lipat saat masuk ke ruang meter Blender, mengganggu kamera clipping dan pengeditan proporsional.",
-    steps: [
-      "Saat mengimpor berkas FBX dari UE5 di Blender (File -> Import -> FBX), atur parameter Transform -> Scale menjadi 0.01.",
-      "Setelah objek masuk ke adegan Blender, pilih seluruh objek/armature terkait lalu tekan Ctrl + A -> Apply -> Scale.",
-      "Simpan atau ekspor ulang aset setelah dimensi meter terverifikasi wajar.",
-    ],
-    verify:
-      "Pastikan tinggi objek (misal karakter manusia) berada di kisaran ~1.7–1.8 meter di panel Dimensions Blender.",
-  },
-  "R-SCL-06": {
-    impact:
-      "Blender memakai sumbu atas +Z sedangkan Unity memakai +Y. Tanpa Apply Transform saat ekspor, objek masuk ke Unity dengan rotasi sisa -90° pada sumbu X yang mengacaukan skrip gerak dan orientasi prefab.",
-    steps: [
-      "Pastikan objek di Blender menghadap ke arah depan (-Y Forward) dan memiliki rotasi bersih (0, 0, 0) via Ctrl + A -> Apply Rotation.",
-      "Pada jendela File -> Export -> FBX, atur Forward = -Z Forward, Up = Y Up, dan centang opsi Apply Transform.",
-      "Alternatif: ekspor ke format .glb/.gltf karena spesifikasi glTF 2.0 otomatis mengonversi ke konvensi +Y Up standar.",
-    ],
-    verify:
-      "Setelah impor ke Unity, cek komponen Transform pada Hierarchy; pastikan nilai Rotation tepat (0, 0, 0).",
+    verify: "Aktifkan Face Orientation di Blender; pastikan seluruh sisi luar berwarna biru penuh.",
   },
   "R-GEO-02": {
     impact:
-      "Tepi non-manifold (rusuk yang terhubung ke lebih dari 2 bidang, permukaan internal tersembunyi, atau lubang mikro) merusak kalkulasi smooth shading, gagal saat UV unwrapping, dan membuat convex collision rusak.",
+      "Tepi non-manifold (>2 bidang berbagi 1 rusuk atau bidang internal) merusak smooth shading, UV unwrapping, dan convex collision.",
     steps: [
-      "Buka objek di Blender dan masuk ke Edit Mode (Tab), lalu pilih mode seleksi Edge (tombol 2).",
-      "Pastikan tidak ada elemen terpilih (Alt + A), lalu klik menu Select -> Select All by Trait -> Non Manifold.",
-      "Hapus bidang internal berlebih atau satukan titik bertumpuk lewat Mesh -> Clean Up -> Merge by Distance (M -> By Distance).",
-      "Tutup celah lubang yang tidak disengaja memakai tombol F (Fill) atau Grid Fill, lalu periksa kembali dengan Select Non Manifold.",
+      "Masuk Edit Mode (Tab) di Blender dan pilih mode seleksi Edge (tombol 2).",
+      "Jalankan Select -> Select All by Trait -> Non Manifold.",
+      "Hapus bidang internal berlebih atau jalankan Mesh -> Clean Up -> Merge by Distance.",
+      "Tutup celah lubang tak disengaja memakai F (Fill) lalu uji ulang Select Non Manifold.",
     ],
-    verify:
-      "Jalankan ulang Select -> Select All by Trait -> Non Manifold di Blender; tidak boleh ada lagi rusuk yang tersorot.",
-  },
-  "R-GEO-03": {
-    impact:
-      "Bidang dengan luas nol (zero-area faces) memiliki vektor normal tak terdefinisi (NaN), memicu artefak bercak hitam pada pencahayaan PBR serta peringatan saat pembuatan LOD.",
-    steps: [
-      "Masuk ke Edit Mode (Tab) di Blender dan pilih seluruh geometri dengan tombol A.",
-      "Jalankan Mesh -> Clean Up -> Degenerate Dissolve.",
-      "Pada kotak pengaturan kiri bawah, naikkan sedikit Merge Distance (misalnya 0.0001 m) bila masih ada segitiga kolaps.",
-    ],
-    verify:
-      "Aktifkan add-on bawaan 3D-Print Toolbox (Check All -> Zero Faces) di Blender dan pastikan nilainya 0.",
+    verify: "Jalankan Select Non Manifold kembali; tidak boleh ada lagi rusuk tersorot.",
   },
   "R-GEO-05": {
     impact:
-      "Lebih dari 25% bidang menghadap ke dalam (inverted normals). Game engine secara default mengaktifkan backface culling sehingga permukaan terbalik akan hilang/bolong saat dirender.",
+      "Lebih dari 25% permukaan memiliki normal menghadap ke dalam sehingga tampak bolong akibat backface culling di game engine.",
     steps: [
-      "Buka objek di Blender dan aktifkan Viewport Overlays -> centang Face Orientation untuk melihat bidang berwarna merah (terbalik).",
-      "Masuk ke Edit Mode (Tab) dan tekan A untuk memilih seluruh poligon.",
-      "Tekan Shift + N (Mesh -> Normals -> Recalculate Outside). Untuk bidang spesifik yang masih merah, pilih bidang tersebut lalu tekan Alt + N -> Flip.",
+      "Aktifkan Face Orientation di Blender untuk menyorot sisi merah (terbalik).",
+      "Masuk Edit Mode (Tab), tekan A untuk memilih seluruh permukaan.",
+      "Tekan Shift + N (Recalculate Outside), atau pilih bidang tersisa lalu Alt + N -> Flip.",
     ],
-    verify:
-      "Gunakan tombol 'Sorot Normal Terbalik di 3D' di VALMEDLS atau Face Orientation di Blender; seluruh permukaan luar harus seragam biru.",
+    verify: "Periksa dengan Face Orientation di Viewport 3D VALMEDLS hingga seluruh sisi luar biru.",
   },
-  "R-GEO-13": {
+};
+
+const RULE_GUIDES_EN = {
+  "R-SCL-01": {
     impact:
-      "Penalaran berantai Tingkat 2: gabungan tepi non-manifold dan bidang luas nol hampir pasti menggagalkan generasi otomatis Collision Hull maupun rantai LOD/Nanite di game engine.",
+      "Negative scale (-X/-Y/-Z) flips the transform determinant, reversing triangle winding order so surfaces render inside-out in game engines.",
     steps: [
-      "Selesaikan terlebih dahulu cacat sumber R-GEO-02 (hapus tepi non-manifold & bidang internal).",
-      "Lanjutkan dengan menyelesaikan R-GEO-03 (Mesh -> Clean Up -> Degenerate Dissolve).",
-      "Jalankan Recalculate Outside (Shift + N) dan uji ekspor ulang ke format pertukaran.",
+      "Open the source file in Blender Object Mode and select the affected mesh.",
+      "Press Ctrl + A -> Apply -> Scale until Scale reads (1.000, 1.000, 1.000).",
+      "Enter Edit Mode (Tab), press A to select all, then press Shift + N (Recalculate Outside).",
+      "Re-export to .fbx or .glb with Apply Transform enabled.",
     ],
-    verify:
-      "Unggah ulang berkas hasil perbaikan ke VALMEDLS; aturan R-GEO-02, R-GEO-03, dan R-GEO-13 harus hilang bersamaan.",
+    verify: "Enable Face Orientation in Blender or VALMEDLS Viewport; all outward surfaces must be solid blue.",
   },
-  "R-SCL-12": {
+  "R-GEO-02": {
     impact:
-      "Penalaran berantai Tingkat 2: kombinasi skala negatif dan normal terbalik memastikan mesh dirender terbalik total (inside-out) di Unreal Engine 5 maupun Unity.",
+      "Non-manifold edges (>2 faces sharing one edge or internal geometry) break smooth shading, UV unwrapping, and automatic collision hulls.",
     steps: [
-      "Wajib perbaiki skala terlebih dahulu: di Object Mode tekan Ctrl + A -> Apply Scale agar semua sumbu skala positif (+1, +1, +1).",
-      "Baru setelah skala dibekukan, masuk Edit Mode (Tab), tekan A, lalu jalankan Shift + N (Recalculate Outside).",
-      "Jangan membalik urutan langkah ini, karena Apply Scale pada nilai negatif akan kembali membalik normal.",
+      "Enter Edit Mode (Tab) in Blender and switch to Edge Select mode (2).",
+      "Run Select -> Select All by Trait -> Non Manifold.",
+      "Remove stray internal faces or run Mesh -> Clean Up -> Merge by Distance.",
+      "Fill unintended open holes with F (Fill) and re-run Select Non Manifold.",
     ],
-    verify:
-      "Pastikan Scale = (1, 1, 1) di Transform panel dan Face Orientation berwarna biru di seluruh sisi luar.",
+    verify: "Re-run Select Non Manifold in Blender; zero edges should be selected.",
   },
-  "R-UV-03": {
+  "R-GEO-05": {
     impact:
-      "Static Mesh di Unreal Engine 5 memerlukan kanal UV kedua (UV1) bebas tumpang tindih untuk menyimpan data baked lighting/shadow (Lightmap). Tanpa UV1, pencahayaan statis akan bocor atau berbintik hitam.",
+      "More than 25% of faces have inward-pointing normals and will vanish under engine backface culling.",
     steps: [
-      "Di Blender, buka panel Object Data Properties (ikon segitiga hijau) -> bagian UV Maps.",
-      "Klik tombol '+' untuk menambah kanal UV kedua (beri nama misal LightmapUV).",
-      "Masuk ke Edit Mode (Tab), tekan A, buka UV -> Lightmap Pack (atau Smart UV Project) dengan Island Margin minimal 0.02.",
-      "Alternatif di UE5: centang Generate Lightmap UVs pada dialog Static Mesh Import Options.",
+      "Enable Face Orientation overlay in Blender to spot red (inverted) faces.",
+      "Enter Edit Mode (Tab) and press A to select all polygons.",
+      "Press Shift + N (Recalculate Outside); flip any remaining red faces via Alt + N -> Flip.",
     ],
-    verify:
-      "Buka UV Editor untuk kanal UV kedua dan pastikan tidak ada pulau UV yang keluar dari kotak [0, 1] atau saling bertumpuk.",
-  },
-  "R-MAT-05": {
-    impact:
-      "Blender menghasilkan normal map berstandar OpenGL (+Y hijau ke atas), sementara Unreal Engine 5 memakai DirectX (-Y hijau ke bawah). Akibatnya lekukan/relief tekstur terlihat cekung terbalik terhadap arah cahaya.",
-    steps: [
-      "Cara tercepat di UE5: buka aset Normal Map Texture di Content Browser -> cari bagian Texture -> centang opsi Flip Green Channel -> simpan (Ctrl + S).",
-      "Atau dari sisi sumber (Substance Painter / Blender): ekspor peta normal dengan preset DirectX (-Y) sebelum mengemas aset.",
-    ],
-    verify:
-      "Amati arah bayangan detail baut/ukiran di viewport UE5 saat cahaya diarahkan dari atas — bagian atas tonjolan harus menerima cahaya.",
-  },
-  "R-RIG-01": {
-    impact:
-      "Total bobot skinning per vertex yang tidak sama dengan 1.0 menyebabkan bagian mesh tertarik secara tidak wajar, melar, atau menyusut ketika tulang digerakkan.",
-    steps: [
-      "Pilih mesh karakter di Blender lalu masuk ke Weight Paint Mode.",
-      "Buka menu Weights -> Normalize All.",
-      "Pada panel opsi di kiri bawah, pastikan Subset = Deform Pose Bones dan hilangkan centang Lock Active bila perlu agar seluruh grup tulang ternormalisasi sempurna.",
-    ],
-    verify:
-      "Gerakkan beberapa tulang utama di Pose Mode untuk memastikan tidak ada vertex yang tertinggal atau terdistorsi.",
-  },
-  "R-RIG-03": {
-    impact:
-      "SkinnedMeshRenderer Unity secara baku membatasi maksimal 4 tulang per vertex. Vertex dengan >4 pengaruh akan dipangkas paksa oleh Unity tanpa re-normalisasi optimal sehingga sendi karakter patah saat animasi.",
-    steps: [
-      "Pilih mesh karakter di Blender lalu masuk ke Weight Paint Mode.",
-      "Buka menu Weights -> Limit Total -> atur parameter Limit tepat ke angka 4.",
-      "Segera jalankan Weights -> Normalize All setelahnya agar total 4 bobot tersisa kembali tepat berjumlah 1.0.",
-    ],
-    verify:
-      "Ekspor ulang FBX karakter dan validasi kembali di VALMEDLS pada rute BLENDER_TO_UNITY hingga R-RIG-03 hilang.",
-  },
-  "R-RIG-06": {
-    impact:
-      "Blender secara default menambahkan tulang ujung semu berakhiran '_end' pada setiap ujung rantai tulang saat ekspor FBX, yang memperbanyak jumlah bone tidak perlu dan mengacaukan retargeting animasi.",
-    steps: [
-      "Di Blender, buka File -> Export -> FBX (.fbx).",
-      "Perluas panel Armature di sisi kanan jendela ekspor.",
-      "Hilangkan centang pada opsi Add Leaf Bones, lalu ekspor ulang berkas.",
-    ],
-    verify:
-      "Periksa hierarki skeleton hasil ekspor; pastikan tidak ada lagi node tulang berakhiran '_end'.",
-  },
-  "R-SYS-03": {
-    impact:
-      "Ukuran berkas antara 50–100 MB mendekati batas aman pengolahan memori peramban dan memperlambat waktu muat proyek lintas tim.",
-    steps: [
-      "Kompresi tekstur yang tertanam ke resolusi optimal (1024–2048 px) dengan format efisien (PNG terkompresi / WebP / JPEG untuk albedo).",
-      "Hapus objek cadangan, kamera, lampu, dan material tidak terpakai sebelum ekspor (File -> Clean Up -> Unused Data-Blocks).",
-    ],
-    verify:
-      "Periksa ukuran berkas akhir di File Explorer agar idealnya berada di bawah 50 MB.",
-  },
-  "R-SYS-05": {
-    impact:
-      "Kepadatan geometri melampaui 500.000 segitiga berisiko membebani memori heap V8 peramban dan menurunkan frame rate pada game engine real-time.",
-    steps: [
-      "Tambahkan modifier Decimate (mode Collapse) di Blender atau lakukan Retopology untuk menurunkan jumlah segitiga ke anggaran real-time.",
-      "Pindahkan detail mikro permukaan dari high-poly mesh ke Normal Map melalui proses Texture Baking.",
-      "Jika memang aset sinematik khusus UE5, pertimbangkan mengaktifkan Nanite saat impor ke Unreal Engine 5.",
-    ],
-    verify:
-      "Aktifkan Statistics overlay di Blender untuk memastikan jumlah Triangles berada di bawah target anggaran proyek.",
+    verify: "Check Face Orientation in the VALMEDLS 3D Viewport until all outward surfaces are blue.",
   },
 };
 
 const DOMAIN_FALLBACK_IMPACT = {
-  SYSTEM:
-    "Pelanggaran batas sistem dapat menyebabkan berkas gagal diproses, ditolak oleh importer, atau membuat memori peramban tidak stabil.",
-  GEOMETRY:
-    "Anomali geometri dan topologi berisiko memicu artefak shading, kegagalan triangulasi, serta kerusakan collision mesh pada engine tujuan.",
-  SCALE:
-    "Ketidaksesuaian skala, pivot, atau orientasi sumbu menyebabkan objek tampil terlalu besar/kecil atau menghadap arah yang keliru setelah impor.",
-  UV:
-    "Masalah koordinat UV menyebabkan tekstur tertarik/pecah atau memunculkan bercak bayangan gelap saat proses lightmap baking.",
-  MATERIAL:
-    "Ketidaksesuaian slot material, resolusi tekstur, atau konvensi normal map menurunkan efisiensi VRAM/draw call dan mengacaukan pantulan cahaya PBR.",
-  RIGGING:
-    "Kesalahan bobot skinning atau struktur tulang menyebabkan deformasi karakter rusak dan mengganggu pemetaan animasi/root motion.",
+  id: {
+    SYSTEM:
+      "Pelanggaran batas sistem dapat menyebabkan berkas gagal diproses atau membuat memori peramban tidak stabil.",
+    GEOMETRY:
+      "Anomali geometri dan topologi berisiko memicu artefak shading, salah triangulasi, serta kerusakan collision mesh.",
+    SCALE:
+      "Ketidaksesuaian skala, pivot, atau sumbu menyebabkan objek terlalu besar/kecil atau menghadap arah keliru.",
+    UV: "Masalah koordinat UV menyebabkan tekstur pecah atau memunculkan bercak hitam pada lightmap baking.",
+    MATERIAL:
+      "Ketidaksesuaian material, resolusi tekstur, atau normal map menurunkan efisiensi VRAM dan mengacaukan cahaya PBR.",
+    RIGGING:
+      "Kesalahan bobot skinning atau tulang menyebabkan deformasi karakter rusak dan mengganggu animasi/root motion.",
+  },
+  en: {
+    SYSTEM:
+      "System limit violations can cause import rejection or destabilize browser heap memory.",
+    GEOMETRY:
+      "Geometry and topology defects risk shading artifacts, triangulation errors, and broken collision hulls.",
+    SCALE:
+      "Scale, pivot, or axis mismatches cause oversized/tiny imports or rotated orientations in the target engine.",
+    UV: "UV mapping defects cause stretched textures or dark artifacts during lightmap baking.",
+    MATERIAL:
+      "Material, texture resolution, or normal convention mismatches increase VRAM pressure and invert PBR lighting relief.",
+    RIGGING:
+      "Skinning weight or skeleton defects distort character deformations and break animation/root motion.",
+  },
 };
 
-/**
- * Returns rich structured repair instructions for any defect card.
- */
-export function getDetailedRepairGuide(defect, profile) {
-  const custom = RULE_GUIDES[defect.ruleCode];
-  if (custom) return custom;
+export function getDetailedRepairGuide(defect, profile, lang = "id") {
+  const isEn = lang === "en";
+  const loc = localizeDefect(defect, lang);
+  const customMap = isEn ? RULE_GUIDES_EN : RULE_GUIDES_ID;
+  if (customMap[loc.ruleCode]) return customMap[loc.ruleCode];
 
-  const source = profile?.sourceSoftware || "aplikasi sumber (Blender)";
-  const target = profile?.targetSoftware || "engine tujuan";
-  const baseSteps = (defect.fixSteps || "")
-    .split(/(?:\.\s+|\s+lalu\s+|\s+atau\s+)/i)
-    .map((s) => s.trim())
-    .filter((s) => s.length > 6);
+  const domainLabels = DOMAIN_LABELS_BY_LANG[lang] || DOMAIN_LABELS_BY_LANG.id;
+  const impacts = DOMAIN_FALLBACK_IMPACT[lang] || DOMAIN_FALLBACK_IMPACT.id;
+  const source = profile?.sourceSoftware || (isEn ? "source DCC (Blender)" : "aplikasi sumber (Blender)");
+  const target = profile?.targetSoftware || (isEn ? "target engine" : "engine tujuan");
 
-  const steps =
-    baseSteps.length >= 2
-      ? [
-          `Buka aset sumber pada ${source} dan periksa elemen yang ditandai pada domain ${DOMAIN_LABELS[defect.domain] || defect.domain}.`,
-          ...baseSteps.map((s) => (s.endsWith(".") ? s : `${s}.`)),
-          `Ekspor ulang aset sesuai standar rute ${profile?.name || target}, lalu jalankan validasi ulang di VALMEDLS.`,
-        ]
-      : [
-          `Buka berkas sumber di ${source} dan inspeksi komponen terkait aturan ${defect.ruleCode}.`,
-          defect.fixSteps || "Terapkan koreksi teknis sesuai spesifikasi standar pertukaran 3D.",
-          `Ekspor ulang aset ke format .glb/.fbx/.obj dan verifikasi ulang di VALMEDLS agar siap diimpor ke ${target}.`,
-        ];
+  if (isEn) {
+    return {
+      impact:
+        impacts[loc.domain] ||
+        "This finding may cause technical compatibility issues during cross-software asset exchange.",
+      steps: [
+        `Open the source asset in ${source} and inspect elements under the ${domainLabels[loc.domain] || loc.domain} domain (${loc.ruleCode}).`,
+        loc.fixSteps || "Apply technical corrections matching the target exchange conventions.",
+        `Re-export to .glb/.fbx/.obj and re-validate in VALMEDLS before importing into ${target}.`,
+      ],
+      verify: `Confirm that rule ${loc.ruleCode} no longer triggers on re-validation in VALMEDLS.`,
+    };
+  }
 
   return {
     impact:
-      DOMAIN_FALLBACK_IMPACT[defect.domain] ||
+      impacts[loc.domain] ||
       "Temuan ini berpotensi mengganggu kompatibilitas teknis saat aset dipindahkan lintas perangkat lunak.",
-    steps,
-    verify: `Pastikan temuan ${defect.ruleCode} tidak lagi muncul pada hasil validasi ulang VALMEDLS.`,
+    steps: [
+      `Buka berkas sumber di ${source} dan inspeksi elemen terkait domain ${domainLabels[loc.domain] || loc.domain} (${loc.ruleCode}).`,
+      loc.fixSteps || "Terapkan koreksi teknis sesuai spesifikasi standar pertukaran 3D.",
+      `Ekspor ulang aset ke format .glb/.fbx/.obj dan verifikasi kembali di VALMEDLS sebelum impor ke ${target}.`,
+    ],
+    verify: `Pastikan temuan ${loc.ruleCode} tidak lagi muncul pada hasil validasi ulang VALMEDLS.`,
   };
 }

@@ -10,6 +10,14 @@ export interface JwtPayload {
   role: string;
 }
 
+export interface AuthenticatedUser {
+  id: string;
+  userId: string;
+  name: string;
+  email: string;
+  role: string;
+}
+
 @Injectable()
 export class JwtStrategy extends PassportStrategy(Strategy) {
   constructor(
@@ -25,7 +33,7 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
     });
   }
 
-  async validate(payload: JwtPayload) {
+  async validate(payload: JwtPayload): Promise<AuthenticatedUser> {
     const user = await this.prisma.user.findUnique({
       where: { id: payload.sub },
       select: { id: true, name: true, email: true, role: true },
@@ -33,6 +41,9 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
     if (!user) {
       throw new UnauthorizedException('Token tidak valid atau akun tidak ditemukan.');
     }
-    return user;
+    return {
+      ...user,
+      userId: user.id,
+    };
   }
 }

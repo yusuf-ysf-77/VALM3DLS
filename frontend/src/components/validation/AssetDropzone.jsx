@@ -3,24 +3,20 @@
 import { useRef, useState } from "react";
 import { ButtonArrow, CrosshairMark } from "@/components/common/DossierMarks";
 import {
-  DEMO_PRESETS,
   MAX_FILE_SIZE_MB,
   REJECTED_PROJECT_EXTENSIONS,
   SUPPORTED_EXTENSIONS,
   WARN_FILE_SIZE_MB,
 } from "@/mock/mockData";
+import { useLanguage } from "@/lib/i18n/LanguageContext";
 
 function getExtension(name) {
   const idx = name.lastIndexOf(".");
   return idx >= 0 ? name.slice(idx).toLowerCase() : "";
 }
 
-export default function AssetDropzone({
-  activePresetId,
-  uploadedFile,
-  onFileAccepted,
-  onSelectPreset,
-}) {
+export default function AssetDropzone({ uploadedFile, onFileAccepted }) {
+  const { t } = useLanguage();
   const inputRef = useRef(null);
   const [dragging, setDragging] = useState(false);
   const [feedback, setFeedback] = useState(null);
@@ -34,9 +30,8 @@ export default function AssetDropzone({
       setFeedback({
         type: "error",
         code: "R-SYS-01",
-        title: `Format proyek tertutup (${ext}) tidak didukung VALMEDLS`,
-        detail:
-          "Ekspor ulang aset ke format pertukaran .glb/.gltf (ISO/IEC 12113), .fbx, atau .obj sebelum diunggah.",
+        title: `${t.validate.rejectedProjectTitle} (${ext})`,
+        detail: t.validate.rejectedProjectDetail,
       });
       return;
     }
@@ -45,8 +40,8 @@ export default function AssetDropzone({
       setFeedback({
         type: "error",
         code: "R-SYS-01",
-        title: `Ekstensi berkas (${ext || "tidak dikenal"}) tidak valid`,
-        detail: "VALMEDLS hanya menerima format .glb, .gltf, .fbx, atau .obj.",
+        title: `${t.validate.invalidExtTitle} (${ext || "?"})`,
+        detail: t.validate.invalidExtDetail,
       });
       return;
     }
@@ -55,9 +50,8 @@ export default function AssetDropzone({
       setFeedback({
         type: "error",
         code: "R-SYS-02",
-        title: `Ukuran berkas (${sizeMb.toFixed(2)} MB) melebihi batas 100 MB`,
-        detail:
-          "Kompresi tekstur atau optimasi geometri diperlukan agar ukuran berkas <= 100 MB.",
+        title: `${t.validate.tooLargeTitle} (${sizeMb.toFixed(2)} MB)`,
+        detail: t.validate.tooLargeDetail,
       });
       return;
     }
@@ -66,16 +60,15 @@ export default function AssetDropzone({
       setFeedback({
         type: "warning",
         code: "R-SYS-03",
-        title: `Peringatan ukuran besar (${sizeMb.toFixed(2)} MB)`,
-        detail:
-          "Berkas berada di rentang 50–100 MB. Jika > 500.000 segitiga, Mode Cepat aktif otomatis.",
+        title: `${t.validate.warnSizeTitle} (${sizeMb.toFixed(2)} MB)`,
+        detail: t.validate.warnSizeDetail,
       });
     } else {
       setFeedback({
         type: "info",
-        code: "SIAP",
+        code: "READY",
         title: `${file.name} (${sizeMb.toFixed(2)} MB)`,
-        detail: "Model 3D dimuat di Three.js browser dan dievaluasi dengan 65 aturan aktif.",
+        detail: t.validate.readyFileDetail,
       });
     }
 
@@ -109,11 +102,11 @@ export default function AssetDropzone({
             id="dropzone-heading"
             className="font-display text-lg font-extrabold uppercase tracking-[0.06em] text-[#f7f7f1]"
           >
-            Unggah Aset 3D &amp; Skenario Uji
+            {t.validate.dropzoneHeader}
           </h2>
         </div>
         <span className="font-mono text-[10px] font-bold uppercase tracking-[0.12em] text-[#6f7780]">
-          .GLB · .GLTF · .FBX · .OBJ · MAKS 100 MB
+          {t.validate.dropzoneLimit}
         </span>
       </div>
 
@@ -125,7 +118,7 @@ export default function AssetDropzone({
           accept=".glb,.gltf,.fbx,.obj,.blend,.uasset,.unitypackage"
           onChange={handleChange}
           className="hidden"
-          aria-label="Pilih berkas aset 3D"
+          aria-label={t.validate.chooseFile}
         />
         <div
           role="button"
@@ -169,19 +162,22 @@ export default function AssetDropzone({
             <div className="min-w-0">
               <p className="font-display break-all text-xl font-extrabold uppercase leading-tight tracking-[0.02em] text-[#f7f7f1] transition-colors duration-200 group-hover:text-[#c7ff2e]">
                 {uploadedFile
-                  ? `Berkas Aktif: ${uploadedFile.name}`
-                  : "Tarik & Lepas Berkas 3D di Sini"}
+                  ? `${t.validate.dropActivePrefix} ${uploadedFile.name}`
+                  : t.validate.dropPrompt}
               </p>
               <p className="mt-1 text-xs leading-relaxed text-[#c9d0d6]">
-                Mendukung <span className="font-mono font-bold text-[#c7ff2e]">.glb .gltf .fbx .obj</span>.{" "}
-                Berkas proyek (<span className="font-mono text-[#f7f7f1]">.blend .uasset .unitypackage</span>) ditolak{" "}
+                {t.validate.dropHelpPre}{" "}
+                <span className="font-mono font-bold text-[#c7ff2e]">.glb .gltf .fbx .obj</span>.{" "}
+                {t.validate.dropHelpMid} (
+                <span className="font-mono text-[#f7f7f1]">.blend .uasset .unitypackage</span>){" "}
+                {t.validate.dropHelpPost}{" "}
                 <span className="font-mono font-bold text-[#f7f7f1]">R-SYS-01</span>.
               </p>
             </div>
           </div>
 
           <span className="inline-flex shrink-0 items-center justify-center gap-2 border border-[#c7ff2e] bg-[#c7ff2e] px-4 py-2.5 text-center font-display text-sm font-extrabold uppercase tracking-[0.12em] text-[#0a0a0a] transition-all duration-200 ease-out group-hover:-translate-y-0.5 group-hover:border-[#dbff6e] group-hover:bg-[#dbff6e] group-hover:shadow-[0_6px_18px_rgba(199,255,46,0.24)] group-active:translate-y-0 group-active:scale-[0.98]">
-            <span>Pilih Berkas</span>
+            <span>{t.validate.chooseFile}</span>
             <ButtonArrow
               size={17}
               className="inline-block shrink-0 transition-transform duration-200 ease-out group-hover:translate-x-1"
@@ -205,55 +201,30 @@ export default function AssetDropzone({
           </div>
         )}
 
-        {/* 2×2 Interactive Demo Scenario Cards */}
+        {/* Step-by-Step Validation Guide (Replaces Demo Presets cleanly) */}
         <div className="mt-4 border-t border-[#c9d0d6]/14 pt-4">
           <div className="mb-2.5 flex items-center justify-between font-mono text-[10px] font-bold uppercase tracking-[0.16em] text-[#6f7780]">
-            <span>{"//"} SKENARIO UJI INSTAN (MOCK TAHAP 1)</span>
+            <span>{t.validate.guideHeading}</span>
             <CrosshairMark size={18} className="text-[#c7ff2e]" />
           </div>
-          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-            {DEMO_PRESETS.map((preset) => {
-              const isSelected = !uploadedFile && activePresetId === preset.id;
-              const badgeColor =
-                preset.badge === "PASS"
-                  ? "bg-[#10b981] text-[#0a0a0a]"
-                  : preset.badge === "WARNING"
-                    ? "bg-[#f59e0b] text-[#0a0a0a]"
-                    : "bg-[#ef4444] text-white";
-
-              return (
-                <button
-                  key={preset.id}
-                  type="button"
-                  onClick={() => {
-                    setFeedback(null);
-                    onSelectPreset(preset);
-                  }}
-                  className={`btn-tactile flex flex-col items-start justify-between border p-3 text-left ${
-                    isSelected
-                      ? "border-[#f7f7f1] bg-[#f7f7f1] text-[#0a0a0a]"
-                      : "border-[#c9d0d6]/18 bg-[#17191d]/72 text-[#f7f7f1] backdrop-blur-sm hover:border-[#c7ff2e]"
-                  }`}
-                >
-                  <div className="flex w-full items-center justify-between gap-2">
-                    <span className={`px-2 py-0.5 font-mono text-[9px] font-bold ${badgeColor}`}>
-                      {preset.badge}
-                    </span>
-                    <span
-                      className={`font-mono text-[9px] font-semibold ${
-                        isSelected ? "text-[#0a0a0a]/70" : "text-[#6f7780]"
-                      }`}
-                    >
-                      {preset.profileCode}
-                    </span>
-                  </div>
-                  <span className="font-display mt-2 text-base font-extrabold uppercase leading-tight tracking-[0.03em]">
-                    {preset.shortLabel.replace(/^(FAIL|WARNING|PASS)\s*·\s*/, "")}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
+          <ol className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+            {t.validate.guideSteps.map((step) => (
+              <li
+                key={step.num}
+                className="flex items-start gap-3 border border-[#c9d0d6]/16 bg-[#14161a]/82 p-3 text-left"
+              >
+                <span className="mt-0.5 inline-flex h-6 w-7 shrink-0 items-center justify-center bg-[#c7ff2e] font-mono text-[10px] font-extrabold text-[#0a0a0a]">
+                  {step.num}
+                </span>
+                <div className="min-w-0">
+                  <p className="font-display text-sm font-extrabold uppercase leading-tight tracking-[0.04em] text-[#f7f7f1]">
+                    {step.title}
+                  </p>
+                  <p className="mt-1 text-[11px] leading-snug text-[#c9d0d6]">{step.desc}</p>
+                </div>
+              </li>
+            ))}
+          </ol>
         </div>
       </div>
     </section>

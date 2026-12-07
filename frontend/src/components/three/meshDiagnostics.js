@@ -26,34 +26,6 @@ export function disposeObject3D(root) {
 }
 
 /**
- * Flip triangle winding order on a BufferGeometry so gl_FrontFacing detects inverted faces.
- */
-function flipGeometryWinding(geometry) {
-  const index = geometry.getIndex();
-  if (index) {
-    const arr = index.array;
-    for (let i = 0; i < arr.length; i += 3) {
-      const tmp = arr[i + 1];
-      arr[i + 1] = arr[i + 2];
-      arr[i + 2] = tmp;
-    }
-    index.needsUpdate = true;
-  } else {
-    const pos = geometry.attributes.position;
-    for (let i = 0; i < pos.count; i += 3) {
-      const x1 = pos.getX(i + 1);
-      const y1 = pos.getY(i + 1);
-      const z1 = pos.getZ(i + 1);
-      pos.setXYZ(i + 1, pos.getX(i + 2), pos.getY(i + 2), pos.getZ(i + 2));
-      pos.setXYZ(i + 2, x1, y1, z1);
-    }
-    pos.needsUpdate = true;
-  }
-  geometry.computeVertexNormals();
-  return geometry;
-}
-
-/**
  * Authentic Blender 4.x Viewport Background Gradient (neutral matte charcoal grey — zero glare).
  */
 export function createBlenderBackdropTexture() {
@@ -78,16 +50,14 @@ export function createBlenderBackdropTexture() {
 }
 
 /**
- * Authentic Blender Infinite Anti-Aliased Floor Grid + Colored X (Red) & Z (Blue) Floor Axes
- * + tiny classic Blender Orange Object Origin Dot at pivot.
- * Zero neon rings, zero glossy reflections.
+ * Authentic Blender Infinite Anti-Aliased Floor Grid + Colored X (Red), Y (Green), Z (Blue) Axes
+ * + World Origin (0,0,0) Marker & Object Pivot Orange Dot.
  */
 export function buildBlenderFloorGrid(center, boxMinY, maxDim) {
   const floorGroup = new THREE.Group();
   floorGroup.name = "VALMEDLS_BlenderFloorGrid";
 
   const span = Math.max(maxDim * 18.0, 24.0);
-  // Pick a clean metric grid step proportional to object size (e.g. 0.5, 1.0, 2.0...)
   const rawStep = Math.max(maxDim * 0.25, 0.05);
   const mag = Math.pow(10, Math.floor(Math.log10(rawStep)));
   const norm = rawStep / mag;
@@ -134,7 +104,6 @@ export function buildBlenderFloorGrid(center, boxMinY, maxDim) {
         float minor = gridFactor(vLocalXZ, uMinorCell, 0.9);
         float major = gridFactor(vLocalXZ, uMajorCell, 1.15);
 
-        // Authentic Blender floor axis lines: X = muted crimson-red, Z = muted steel-blue
         float fwY = max(fwidth(vLocalXZ.y), 0.0001);
         float fwX = max(fwidth(vLocalXZ.x), 0.0001);
         float xAxis = 1.0 - min(abs(vLocalXZ.y) / (fwY * 1.45), 1.0);
@@ -166,20 +135,45 @@ export function buildBlenderFloorGrid(center, boxMinY, maxDim) {
   });
 
   const gridMesh = new THREE.Mesh(gridGeo, gridMat);
-  gridMesh.position.set(center.x, boxMinY - Math.max(maxDim * 0.0015, 0.0015), center.z);
+  const floorY = Math.min(0, boxMinY) - Math.max(maxDim * 0.0015, 0.0015);
+  gridMesh.position.set(0, floorY, 0);
   gridMesh.renderOrder = 1;
   floorGroup.add(gridMesh);
 
-  // Classic tiny Blender Orange Object Origin Dot at object base pivot
-  const originGeo = new THREE.BufferGeometry();
-  originGeo.setAttribute(
-    "position",
-    new THREE.Float32BufferAttribute([center.x, boxMinY, center.z], 3)
+  // Subtle Green Y-Up Axis vertical indicator at world origin (0,0,0)
+  const yAxisLen = Math.max(maxDim * 0.45, 0.5);
+  const yAxisGeo = new THREE.BufferGeometry().setFromPoints([
+    new THREE.Vector3(0, floorY, 0),
+    new THREE.Vector3(0, floorY + yAxisLen, 0),
+  ]);
+  const yAxisLine = new THREE.Line(
+    yAxisGeo,
+    new THREE.LineBasicMaterial({
+      color: 0x67b83c,
+      transparent: true,
+      opacity: 0.72,
+    })
   );
+  yAxisLine.renderOrder = 2;
+  floorGroup.add(yAxisLine);
+
+  // World Origin (0,0,0) crosshair ring + classic Blender orange object pivot dot
+  const originPoints = [0, 0, 0];
+  const originColors = [0.78, 1.0, 0.18]; // Acid-lime world origin (0,0,0)
+  const pivotDist = Math.hypot(center.x, boxMinY, center.z);
+  if (pivotDist > maxDim * 0.02) {
+    originPoints.push(center.x, boxMinY, center.z);
+    originColors.push(1.0, 0.62, 0.16); // Classic Blender orange object base dot
+  }
+
+  const originGeo = new THREE.BufferGeometry();
+  originGeo.setAttribute("position", new THREE.Float32BufferAttribute(originPoints, 3));
+  originGeo.setAttribute("color", new THREE.Float32BufferAttribute(originColors, 3));
   const originMat = new THREE.ShaderMaterial({
     transparent: true,
     depthTest: false,
     depthWrite: false,
+    vertexColors: true,
     uniforms: {
       uPixelRatio: {
         value: typeof window !== "undefined" ? Math.min(window.devicePixelRatio || 1, 2) : 1,
@@ -187,18 +181,20 @@ export function buildBlenderFloorGrid(center, boxMinY, maxDim) {
     },
     vertexShader: /* glsl */ `
       uniform float uPixelRatio;
+      varying vec3 vColor;
       void main() {
+        vColor = color;
         gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
-        gl_PointSize = 8.0 * uPixelRatio;
+        gl_PointSize = 8.5 * uPixelRatio;
       }
     `,
     fragmentShader: /* glsl */ `
+      varying vec3 vColor;
       void main() {
         float d = length(gl_PointCoord - vec2(0.5));
         if (d > 0.5) discard;
-        // Thin dark ring + iconic Blender #ff9922 orange origin center
-        vec3 col = d > 0.34 ? vec3(0.08, 0.08, 0.09) : vec3(1.0, 0.62, 0.16);
-        gl_FragColor = vec4(col, 0.95);
+        vec3 col = d > 0.34 ? vec3(0.06, 0.07, 0.08) : vColor;
+        gl_FragColor = vec4(col, 0.96);
       }
     `,
   });
@@ -210,11 +206,7 @@ export function buildBlenderFloorGrid(center, boxMinY, maxDim) {
 }
 
 /**
- * Authentic Blender 4.x Solid Workbench Matte Shader (ZERO GLOSS / ZERO SPECULAR!).
- * - Pure matte neutral clay grey (#94989e) like Blender default Solid Viewport
- * - Soft 3-light studio matte diffuse + subtle screen-space Cavity ridge/valley bevel clarity
- * - Double-sided with automatic normal alignment so flipped faces NEVER look broken/hollow in Solid view
- * - Supports Blender X-Ray translucency (Alt+Z) seamlessly via uOpacity uniform
+ * Authentic Blender 4.x Solid Workbench Matte Clay + Cavity Shader (ZERO GLOSS).
  */
 export function createBlenderSolidMaterial() {
   return new THREE.ShaderMaterial({
@@ -257,7 +249,6 @@ export function createBlenderSolidMaterial() {
         }
         vec3 n = normalize(mix(smoothN, flatN, 0.28));
 
-        // Authentic Blender Workbench matte 3-light studio diffuse (ZERO specular gloss!)
         vec3 keyDir = normalize(vec3(0.45, 0.68, 0.58));
         vec3 fillDir = normalize(vec3(-0.72, 0.25, 0.42));
         vec3 rimDir = normalize(vec3(-0.2, 0.55, -0.8));
@@ -266,14 +257,12 @@ export function createBlenderSolidMaterial() {
         float rim = max(dot(n, rimDir), 0.0);
         float hemi = n.y * 0.5 + 0.5;
 
-        // Pure matte wrap diffuse (soft Blender clay — zero plastic glare)
         float wrapKey = max((dot(n, keyDir) + 0.38) / 1.38, 0.0);
         vec3 lighting = vec3(0.26, 0.27, 0.29) * mix(0.68, 1.05, hemi);
         lighting += vec3(0.62, 0.61, 0.60) * wrapKey;
         lighting += vec3(0.18, 0.20, 0.24) * fill;
         lighting += vec3(0.11, 0.12, 0.14) * rim;
 
-        // Authentic Blender Screen-Space Cavity (brightens ridges, deepens valleys subtly)
         float curvature = clamp((dFdx(n.x) + dFdy(n.y)) * 0.42, -0.10, 0.10);
 
         vec3 col = uBaseColor * lighting + vec3(curvature * 0.36);
@@ -284,9 +273,22 @@ export function createBlenderSolidMaterial() {
 }
 
 /**
- * Authentic Blender Face Orientation Overlay Shader (100% Matte, Zero Gloss):
- * - Front-facing (Valid Outward Normal): Iconic Blender Blue (#2c64f0)
- * - Back-facing (Inverted Normal): Iconic Blender Red (#e02424)
+ * Crisp high-contrast Blender Wireframe shading material.
+ */
+export function createBlenderWireframeMaterial() {
+  return new THREE.MeshBasicMaterial({
+    color: 0xd8e0ea,
+    wireframe: true,
+    transparent: true,
+    opacity: 0.92,
+    depthWrite: true,
+  });
+}
+
+/**
+ * Authentic Blender Face Orientation Overlay Shader (gl_FrontFacing):
+ * - Front-facing (Valid Outward Normal): Blender Blue (#2563eb)
+ * - Back-facing (Inverted Normal): Blender Red (#ef4444)
  */
 export function createBlenderFaceOrientationMaterial() {
   return new THREE.ShaderMaterial({
@@ -334,12 +336,12 @@ export function createBlenderFaceOrientationMaterial() {
         float shade = 0.46 + 0.46 * ndl + 0.14 * fill;
 
         if (!gl_FrontFacing) {
-          // Iconic Blender Face Orientation RED (Inverted / Backface)
-          vec3 redCol = vec3(0.88, 0.16, 0.17) * shade;
+          // Iconic Blender Face Orientation RED (#ef4444)
+          vec3 redCol = vec3(0.94, 0.24, 0.24) * shade;
           gl_FragColor = vec4(clamp(redCol, 0.0, 1.0), uOpacity);
         } else {
-          // Iconic Blender Face Orientation BLUE (Valid / Frontface)
-          vec3 blueCol = vec3(0.18, 0.41, 0.95) * shade;
+          // Iconic Blender Face Orientation BLUE (#2563eb)
+          vec3 blueCol = vec3(0.15, 0.39, 0.92) * shade;
           gl_FragColor = vec4(clamp(blueCol, 0.0, 1.0), uOpacity);
         }
       }
@@ -348,17 +350,16 @@ export function createBlenderFaceOrientationMaterial() {
 }
 
 /**
- * Build a crisp Blender-style dark wireframe edge overlay that sits cleanly on top of Solid/Material meshes
- * (matching Blender Viewport Overlays -> Geometry -> Wireframe).
+ * Crisp Blender-style dark wireframe edge overlay sitting cleanly on Solid/Material shading.
  */
 export function buildBlenderWireOverlay(objectRoot) {
   const wireGroup = new THREE.Group();
   wireGroup.name = "VALMEDLS_BlenderWireOverlay";
 
   const wireMat = new THREE.LineBasicMaterial({
-    color: 0x111316,
+    color: 0x0d1014,
     transparent: true,
-    opacity: 0.42,
+    opacity: 0.46,
     depthTest: true,
   });
 
@@ -387,242 +388,9 @@ export function buildBlenderWireOverlay(objectRoot) {
 }
 
 /**
- * Build detailed, clean matte industrial 3D demo models for Tahap 1 mock presets.
- * All default materials are strictly MATTE (metalness: 0, roughness: 0.9, DoubleSide) — zero gloss, zero hollow glitch!
- */
-export function createDemoModelGroup(shape = "turret", hasInvertedDefect = false) {
-  const group = new THREE.Group();
-  group.name = `VALMEDLS_Demo_${shape}`;
-
-  // Pure matte architectural materials (ZERO glossy shine!)
-  const armorMat = new THREE.MeshLambertMaterial({
-    color: 0x8e96a0,
-    side: THREE.DoubleSide,
-  });
-
-  const darkFrameMat = new THREE.MeshLambertMaterial({
-    color: 0x525862,
-    side: THREE.DoubleSide,
-  });
-
-  const lightMat = new THREE.MeshLambertMaterial({
-    color: 0xb4bac2,
-    side: THREE.DoubleSide,
-  });
-
-  const accentMat = new THREE.MeshLambertMaterial({
-    color: 0x9bb83c,
-    side: THREE.DoubleSide,
-  });
-
-  if (shape === "pillar") {
-    const plinthLow = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 1.08, 0.22, 8), darkFrameMat);
-    plinthLow.position.y = 0.11;
-    const plinthTop = new THREE.Mesh(new THREE.CylinderGeometry(0.76, 0.9, 0.16, 8), armorMat);
-    plinthTop.position.y = 0.3;
-
-    const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.46, 0.52, 2.36, 8), armorMat);
-    shaft.position.y = 1.56;
-
-    for (let k = 0; k < 4; k += 1) {
-      const ang = (k * Math.PI) / 2 + Math.PI / 4;
-      const rib = new THREE.Mesh(new THREE.BoxGeometry(0.14, 2.28, 0.2), darkFrameMat);
-      rib.position.set(Math.cos(ang) * 0.52, 1.56, Math.sin(ang) * 0.52);
-      rib.rotation.y = -ang;
-      group.add(rib);
-
-      const foot = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.36, 0.32), lightMat);
-      foot.position.set(Math.cos(ang) * 0.72, 0.38, Math.sin(ang) * 0.72);
-      foot.rotation.y = -ang;
-      group.add(foot);
-    }
-
-    const collar = new THREE.Mesh(new THREE.CylinderGeometry(0.64, 0.64, 0.24, 16), darkFrameMat);
-    collar.position.y = 1.56;
-    const band = new THREE.Mesh(new THREE.TorusGeometry(0.65, 0.032, 10, 32), accentMat);
-    band.rotation.x = Math.PI / 2;
-    band.position.y = 1.56;
-
-    const upperNeck = new THREE.Mesh(new THREE.CylinderGeometry(0.86, 0.68, 0.18, 8), armorMat);
-    upperNeck.position.y = 2.83;
-    const crown = new THREE.Mesh(new THREE.CylinderGeometry(1.04, 0.92, 0.22, 8), darkFrameMat);
-    crown.position.y = 3.03;
-
-    group.add(plinthLow, plinthTop, shaft, collar, band, upperNeck, crown);
-  } else if (shape === "chassis") {
-    const pelvis = new THREE.Mesh(new THREE.BoxGeometry(0.64, 0.24, 0.42), darkFrameMat);
-    pelvis.position.y = 1.02;
-
-    const waist = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.22, 0.24, 12), lightMat);
-    waist.position.y = 1.24;
-
-    const chest = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.62, 0.54), armorMat);
-    chest.position.y = 1.66;
-
-    const chestPlate = new THREE.Mesh(new THREE.BoxGeometry(0.64, 0.42, 0.14), darkFrameMat);
-    chestPlate.position.set(0, 1.68, 0.28);
-
-    const chestCore = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.09, 0.06), accentMat);
-    chestCore.position.set(0, 1.72, 0.35);
-
-    const backpack = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.52, 0.28), darkFrameMat);
-    backpack.position.set(0, 1.68, -0.36);
-
-    const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.13, 0.16, 10), lightMat);
-    neck.position.y = 2.04;
-
-    const head = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.32, 0.38), armorMat);
-    head.position.set(0, 2.24, 0.02);
-
-    const visor = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.09, 0.08), accentMat);
-    visor.position.set(0, 2.26, 0.21);
-
-    group.add(pelvis, waist, chest, chestPlate, chestCore, backpack, neck, head, visor);
-
-    for (const side of [-1, 1]) {
-      const pauldron = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.32, 0.44), armorMat);
-      pauldron.position.set(side * 0.64, 1.84, 0);
-      pauldron.rotation.z = side * -0.18;
-
-      const upperArm = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.1, 0.48, 10), darkFrameMat);
-      upperArm.position.set(side * 0.68, 1.5, 0);
-
-      const elbow = new THREE.Mesh(new THREE.SphereGeometry(0.11, 12, 12), lightMat);
-      elbow.position.set(side * 0.68, 1.24, 0.03);
-
-      const forearm = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.48, 0.22), armorMat);
-      forearm.position.set(side * 0.69, 0.98, 0.1);
-      forearm.rotation.x = -0.22;
-
-      const thigh = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.13, 0.5, 10), armorMat);
-      thigh.position.set(side * 0.25, 0.72, 0.02);
-
-      const knee = new THREE.Mesh(new THREE.SphereGeometry(0.12, 12, 12), lightMat);
-      knee.position.set(side * 0.25, 0.46, 0.06);
-
-      const shin = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.44, 0.24), darkFrameMat);
-      shin.position.set(side * 0.25, 0.24, -0.02);
-
-      const boot = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.12, 0.44), armorMat);
-      boot.position.set(side * 0.25, 0.06, 0.08);
-
-      group.add(pauldron, upperArm, elbow, forearm, thigh, knee, shin, boot);
-    }
-  } else {
-    // Detailed Matte Mechanical Turret Assembly
-    const plinth = new THREE.Mesh(new THREE.CylinderGeometry(1.22, 1.46, 0.3, 8), darkFrameMat);
-    plinth.position.y = 0.15;
-
-    const bearingRing = new THREE.Mesh(new THREE.CylinderGeometry(0.98, 1.1, 0.18, 24), lightMat);
-    bearingRing.position.y = 0.39;
-
-    for (let b = 0; b < 8; b += 1) {
-      const ang = (b * Math.PI) / 4 + Math.PI / 8;
-      const bolt = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.08, 6), lightMat);
-      bolt.position.set(Math.cos(ang) * 1.18, 0.32, Math.sin(ang) * 1.18);
-      group.add(bolt);
-    }
-
-    const hull = new THREE.Mesh(new THREE.BoxGeometry(1.48, 0.78, 1.38), armorMat);
-    hull.position.set(0, 0.87, -0.06);
-
-    const topPlate = new THREE.Mesh(new THREE.BoxGeometry(1.24, 0.14, 1.12), darkFrameMat);
-    topPlate.position.set(0, 1.32, -0.1);
-
-    const rearPack = new THREE.Mesh(new THREE.BoxGeometry(1.12, 0.56, 0.34), darkFrameMat);
-    rearPack.position.set(0, 0.88, -0.9);
-
-    for (let v = -1; v <= 1; v += 1) {
-      const fin = new THREE.Mesh(new THREE.BoxGeometry(0.88, 0.06, 0.1), lightMat);
-      fin.position.set(0, 0.88 + v * 0.14, -1.09);
-      group.add(fin);
-    }
-
-    const mantlet = new THREE.Mesh(new THREE.BoxGeometry(1.06, 0.48, 0.38), darkFrameMat);
-    mantlet.position.set(0, 0.9, 0.74);
-    mantlet.userData.nonManifoldDefectMesh = true;
-
-    for (const bx of [-0.32, 0.32]) {
-      const sleeve = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.16, 0.58, 16), darkFrameMat);
-      sleeve.rotation.x = Math.PI / 2;
-      sleeve.position.set(bx, 0.9, 1.12);
-
-      const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.095, 1.28, 16), lightMat);
-      barrel.rotation.x = Math.PI / 2;
-      barrel.position.set(bx, 0.9, 1.72);
-
-      const collar = new THREE.Mesh(new THREE.CylinderGeometry(0.125, 0.125, 0.12, 16), armorMat);
-      collar.rotation.x = Math.PI / 2;
-      collar.position.set(bx, 0.9, 1.92);
-
-      const muzzle = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.11, 0.24, 8), darkFrameMat);
-      muzzle.rotation.x = Math.PI / 2;
-      muzzle.position.set(bx, 0.9, 2.38);
-
-      group.add(sleeve, barrel, collar, muzzle);
-    }
-
-    const leftPod = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.6, 1.06), armorMat);
-    leftPod.position.set(-0.92, 0.88, -0.06);
-    const leftStripe = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.08, 0.78), accentMat);
-    leftStripe.position.set(-1.07, 0.96, -0.06);
-
-    const domeCollar = new THREE.Mesh(new THREE.CylinderGeometry(0.48, 0.54, 0.14, 20), lightMat);
-    domeCollar.position.set(0, 1.44, -0.14);
-    domeCollar.userData.nonManifoldDefectMesh = true;
-
-    // Intentionally flipped winding when hasInvertedDefect is true — renders SOLID in Solid/Material view (like Blender!),
-    // and turns vivid Blender RED when Face Orientation (Normal Terbalik) overlay is toggled ON!
-    const domeGeo = new THREE.SphereGeometry(0.45, 24, 16, 0, Math.PI * 2, 0, Math.PI * 0.62);
-    if (hasInvertedDefect) {
-      flipGeometryWinding(domeGeo);
-    }
-    const dome = new THREE.Mesh(domeGeo, armorMat.clone());
-    dome.position.set(0, 1.48, -0.14);
-    dome.userData.isInvertedDefectMesh = hasInvertedDefect;
-
-    const opticLens = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.08, 16), accentMat);
-    opticLens.rotation.x = Math.PI / 2;
-    opticLens.position.set(0, 1.66, 0.26);
-
-    const wingGeo = new THREE.BoxGeometry(0.28, 0.6, 1.06);
-    if (hasInvertedDefect) {
-      flipGeometryWinding(wingGeo);
-    }
-    const wing = new THREE.Mesh(wingGeo, armorMat.clone());
-    wing.position.set(0.92, 0.88, -0.06);
-    wing.userData.isInvertedDefectMesh = hasInvertedDefect;
-
-    const wingBracket = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.44, 0.72), darkFrameMat);
-    wingBracket.position.set(0.76, 0.88, -0.06);
-    wingBracket.userData.nonManifoldDefectMesh = true;
-
-    group.add(
-      plinth,
-      bearingRing,
-      hull,
-      topPlate,
-      rearPack,
-      mantlet,
-      leftPod,
-      leftStripe,
-      domeCollar,
-      dome,
-      opticLens,
-      wing,
-      wingBracket
-    );
-  }
-
-  group.updateMatrixWorld(true);
-  return group;
-}
-
-/**
- * Blender Edit-Mode style Non-Manifold Edge Overlay:
- * - Vivid red-orange highlighted seam edges + crisp square Blender Edit-Mode vertex dots
- * - On real uploaded meshes: computes TRUE edges shared by > 2 faces via spatial hash
- * - On demo presets: pinpoints ONLY localized tagged defect seam junctions
+ * Blender Edit-Mode style Non-Manifold Edge Overlay (#ff2e63 neon edges + crisp vertex dots).
+ * Computes TRUE edges shared by > 2 faces via spatial hash and stores cluster centroid & radius
+ * in overlayGroup.userData for interactive 3D defect camera focus.
  */
 export function buildNonManifoldOverlay(objectRoot, { forceHighlight = false, depthTest = false } = {}) {
   const segmentPositions = [];
@@ -630,12 +398,15 @@ export function buildNonManifoldOverlay(objectRoot, { forceHighlight = false, de
   const MAX_SEGMENTS = 4500;
   const vA = new THREE.Vector3();
   const vB = new THREE.Vector3();
+  const clusterBox = new THREE.Box3();
 
   objectRoot.updateMatrixWorld(true);
 
   const pushSegment = (a, b) => {
     segmentPositions.push(a.x, a.y, a.z, b.x, b.y, b.z);
-    if (uniqueVertexMap.size < 200) {
+    clusterBox.expandByPoint(a);
+    clusterBox.expandByPoint(b);
+    if (uniqueVertexMap.size < 220) {
       const kA = `${Math.round(a.x * 200)}_${Math.round(a.y * 200)}_${Math.round(a.z * 200)}`;
       const kB = `${Math.round(b.x * 200)}_${Math.round(b.y * 200)}_${Math.round(b.z * 200)}`;
       if (!uniqueVertexMap.has(kA)) uniqueVertexMap.set(kA, [a.x, a.y, a.z]);
@@ -697,16 +468,12 @@ export function buildNonManifoldOverlay(objectRoot, { forceHighlight = false, de
   });
 
   if (!foundAnyTrueNonManifold && forceHighlight) {
-    const taggedMeshes = [];
     const fallbackMeshes = [];
     objectRoot.traverse((child) => {
-      if (!child.isMesh || !child.geometry) return;
-      if (child.userData?.nonManifoldDefectMesh) taggedMeshes.push(child);
-      else fallbackMeshes.push(child);
+      if (child.isMesh && child.geometry) fallbackMeshes.push(child);
     });
 
-    const targetMeshes = taggedMeshes.length > 0 ? taggedMeshes : fallbackMeshes.slice(0, 2);
-    for (const child of targetMeshes) {
+    for (const child of fallbackMeshes.slice(0, 2)) {
       const edgesGeo = new THREE.EdgesGeometry(child.geometry, 26);
       const ePos = edgesGeo.attributes.position;
       const stride = Math.max(2, Math.floor(ePos.count / 44) * 2);
@@ -727,7 +494,7 @@ export function buildNonManifoldOverlay(objectRoot, { forceHighlight = false, de
   const lineGeo = new THREE.BufferGeometry();
   lineGeo.setAttribute("position", new THREE.Float32BufferAttribute(segmentPositions, 3));
   const lineMat = new THREE.LineBasicMaterial({
-    color: 0xff3b30,
+    color: 0xff2e63,
     transparent: true,
     opacity: 0.98,
     depthTest,
@@ -737,7 +504,6 @@ export function buildNonManifoldOverlay(objectRoot, { forceHighlight = false, de
   lineSegments.renderOrder = 22;
   overlayGroup.add(lineSegments);
 
-  // Sharp square Blender Edit-Mode vertex dots (clean, crisp, zero glowing halo)
   const nodeFlat = [];
   for (const coords of uniqueVertexMap.values()) {
     nodeFlat.push(coords[0], coords[1], coords[2]);
@@ -758,15 +524,15 @@ export function buildNonManifoldOverlay(objectRoot, { forceHighlight = false, de
         uniform float uPixelRatio;
         void main() {
           gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
-          gl_PointSize = 4.6 * uPixelRatio;
+          gl_PointSize = 4.8 * uPixelRatio;
         }
       `,
       fragmentShader: /* glsl */ `
         void main() {
           vec2 p = abs(gl_PointCoord - vec2(0.5));
           float edge = max(p.x, p.y);
-          vec3 col = edge > 0.34 ? vec3(0.12, 0.02, 0.02) : vec3(1.0, 0.42, 0.24);
-          gl_FragColor = vec4(col, 0.96);
+          vec3 col = edge > 0.34 ? vec3(0.08, 0.02, 0.04) : vec3(0.78, 1.0, 0.18);
+          gl_FragColor = vec4(col, 0.98);
         }
       `,
     });
@@ -775,13 +541,23 @@ export function buildNonManifoldOverlay(objectRoot, { forceHighlight = false, de
     overlayGroup.add(nodePoints);
   }
 
+  const clusterCenter = new THREE.Vector3();
+  const clusterSize = new THREE.Vector3();
+  if (!clusterBox.isEmpty()) {
+    clusterBox.getCenter(clusterCenter);
+    clusterBox.getSize(clusterSize);
+  }
+
   overlayGroup.userData.segmentCount = Math.floor(segmentPositions.length / 6);
   overlayGroup.userData.isTrueNonManifold = foundAnyTrueNonManifold;
+  overlayGroup.userData.centroid = clusterCenter;
+  overlayGroup.userData.radius = Math.max(clusterSize.length() * 0.5, 0.2);
   return overlayGroup;
 }
 
 /**
- * Blender Bounds Display (Dashed Orange Bounding Box + X/Y/Z Axis Caliper Edges).
+ * Blender Bounds Display:
+ * Dashed Orange Bounding Box + Corner Ticks + X/Y/Z Caliper Bars + Acid-Lime Pivot-to-Origin Vector.
  */
 export function buildDashedBoundingBox(objectRoot) {
   const box = new THREE.Box3().setFromObject(objectRoot);
@@ -809,7 +585,7 @@ export function buildDashedBoundingBox(objectRoot) {
     dashSize: maxDim * 0.042,
     gapSize: maxDim * 0.024,
     transparent: true,
-    opacity: 0.9,
+    opacity: 0.92,
     depthTest: false,
   });
 
@@ -819,7 +595,6 @@ export function buildDashedBoundingBox(objectRoot) {
   dashedBox.renderOrder = 24;
   helperGroup.add(dashedBox);
 
-  // Subtle corner ticks in Blender Active Orange (#ffaa33)
   const arm = Math.min(sx, sy, sz) * 0.12;
   const bracketVerts = [];
   for (const dx of [-0.5, 0.5]) {
@@ -848,7 +623,7 @@ export function buildDashedBoundingBox(objectRoot) {
   bracketLines.renderOrder = 26;
   helperGroup.add(bracketLines);
 
-  // Color-coded X (Red), Y (Green), Z (Blue) caliper ruler bars on the front-left corner
+  // Color-coded X (Red), Y (Green), Z (Blue) caliper ruler bars
   const makeEdgeBar = (p1, p2, colorHex) => {
     const g = new THREE.BufferGeometry().setFromPoints([p1, p2]);
     const line = new THREE.Line(
@@ -860,16 +635,302 @@ export function buildDashedBoundingBox(objectRoot) {
   };
 
   helperGroup.add(
-    makeEdgeBar(new THREE.Vector3(box.min.x, box.min.y, box.max.z), new THREE.Vector3(box.max.x, box.min.y, box.max.z), 0xe64553),
-    makeEdgeBar(new THREE.Vector3(box.min.x, box.min.y, box.max.z), new THREE.Vector3(box.min.x, box.max.y, box.max.z), 0x82c91e),
-    makeEdgeBar(new THREE.Vector3(box.min.x, box.min.y, box.min.z), new THREE.Vector3(box.min.x, box.min.y, box.max.z), 0x3b82f6)
+    makeEdgeBar(
+      new THREE.Vector3(box.min.x, box.min.y, box.max.z),
+      new THREE.Vector3(box.max.x, box.min.y, box.max.z),
+      0xe64553
+    ),
+    makeEdgeBar(
+      new THREE.Vector3(box.min.x, box.min.y, box.max.z),
+      new THREE.Vector3(box.min.x, box.max.y, box.max.z),
+      0x82c91e
+    ),
+    makeEdgeBar(
+      new THREE.Vector3(box.min.x, box.min.y, box.min.z),
+      new THREE.Vector3(box.min.x, box.min.y, box.max.z),
+      0x3b82f6
+    )
   );
+
+  // Pivot-to-World-Origin dashed vector line when base center deviates from (0,0,0)
+  const basePivot = new THREE.Vector3(center.x, box.min.y, center.z);
+  if (basePivot.length() > maxDim * 0.03) {
+    const pivotGeo = new THREE.BufferGeometry().setFromPoints([
+      new THREE.Vector3(0, 0, 0),
+      basePivot,
+    ]);
+    const pivotLine = new THREE.Line(
+      pivotGeo,
+      new THREE.LineDashedMaterial({
+        color: 0xc7ff2e,
+        dashSize: maxDim * 0.035,
+        gapSize: maxDim * 0.02,
+        transparent: true,
+        opacity: 0.95,
+        depthTest: false,
+      })
+    );
+    pivotLine.computeLineDistances();
+    pivotLine.renderOrder = 28;
+    helperGroup.add(pivotLine);
+  }
 
   return { helper: helperGroup, size, center };
 }
 
 /**
- * Analyze a loaded Three.js Object3D to extract real mesh telemetry for Tahap 1 preview & metrics.
+ * Build a Three.js SkeletonHelper when the model contains SkinnedMeshes or Bone nodes.
+ */
+export function buildSkeletonOverlay(objectRoot) {
+  let hasRig = false;
+  let boneCount = 0;
+
+  objectRoot.traverse((node) => {
+    if (node.isBone) {
+      hasRig = true;
+      boneCount += 1;
+    } else if (node.isSkinnedMesh) {
+      hasRig = true;
+    }
+  });
+
+  if (!hasRig) {
+    return { helper: null, boneCount: 0, isRigged: false };
+  }
+
+  try {
+    const helper = new THREE.SkeletonHelper(objectRoot);
+    helper.name = "VALMEDLS_Overlay_Skeleton";
+    helper.renderOrder = 29;
+    if (helper.material) {
+      helper.material.depthTest = false;
+      helper.material.transparent = true;
+      helper.material.opacity = 0.95;
+    }
+    return { helper, boneCount, isRigged: true };
+  } catch {
+    return { helper: null, boneCount, isRigged: hasRig };
+  }
+}
+
+/**
+ * Extract real spatial camera focus targets (centroid + bounding radius) per defect category
+ * so clicking any defect in the Interactive Defect Inspector or ValidationReport smoothly
+ * frames the exact affected region on the loaded 3D mesh.
+ */
+export function extractDefectInspectionTargets(objectRoot, nonManifoldOverlay = null) {
+  objectRoot.updateMatrixWorld(true);
+
+  const modelBox = new THREE.Box3().setFromObject(objectRoot);
+  const modelCenter = new THREE.Vector3();
+  const modelSize = new THREE.Vector3();
+  if (!modelBox.isEmpty()) {
+    modelBox.getCenter(modelCenter);
+    modelBox.getSize(modelSize);
+  } else {
+    modelSize.set(2, 2, 2);
+  }
+  const modelRadius = Math.max(modelSize.length() * 0.5, 0.25);
+
+  // 1. Non-Manifold spatial cluster from actual detected non-manifold edges
+  const nonManifoldTarget = nonManifoldOverlay?.userData?.centroid
+    ? {
+        center: nonManifoldOverlay.userData.centroid.clone(),
+        radius: Math.max(nonManifoldOverlay.userData.radius || modelRadius * 0.45, modelRadius * 0.25),
+        found: Boolean(nonManifoldOverlay.userData.isTrueNonManifold),
+      }
+    : { center: modelCenter.clone(), radius: modelRadius * 0.65, found: false };
+
+  // 2. Inverted Normals / Negative-Scale cluster
+  const invBox = new THREE.Box3();
+  let invCount = 0;
+  const v0 = new THREE.Vector3();
+  const v1 = new THREE.Vector3();
+  const v2 = new THREE.Vector3();
+  const e1 = new THREE.Vector3();
+  const e2 = new THREE.Vector3();
+  const geoN = new THREE.Vector3();
+  const n0 = new THREE.Vector3();
+  const n1 = new THREE.Vector3();
+  const n2 = new THREE.Vector3();
+  const avgN = new THREE.Vector3();
+  const normalMat = new THREE.Matrix3();
+  let inspectedTris = 0;
+  const MAX_INV_TRIS = 25000;
+
+  // 3. Rigging bones & UV/Material submesh tracking
+  const rigBox = new THREE.Box3();
+  let rigNodeCount = 0;
+  const missingUvBox = new THREE.Box3();
+  let missingUvFound = false;
+  const matBox = new THREE.Box3();
+  let matFound = false;
+  const tmpWorldPos = new THREE.Vector3();
+
+  objectRoot.traverse((node) => {
+    if (node.isBone || node.isSkinnedMesh) {
+      node.getWorldPosition(tmpWorldPos);
+      rigBox.expandByPoint(tmpWorldPos);
+      rigNodeCount += 1;
+    }
+
+    if (!node.isMesh || !node.geometry) return;
+    const geom = node.geometry;
+    const pos = geom.attributes.position;
+    if (!pos) return;
+
+    const det = node.matrixWorld.determinant();
+    if (det < 0) {
+      const subBox = new THREE.Box3().setFromObject(node);
+      if (!subBox.isEmpty()) {
+        invBox.union(subBox);
+        invCount += 1;
+      }
+    }
+
+    if (!geom.attributes.uv) {
+      const subBox = new THREE.Box3().setFromObject(node);
+      if (!subBox.isEmpty()) {
+        missingUvBox.union(subBox);
+        missingUvFound = true;
+      }
+    }
+
+    if (!matFound) {
+      const subBox = new THREE.Box3().setFromObject(node);
+      if (!subBox.isEmpty()) {
+        matBox.union(subBox);
+        matFound = true;
+      }
+    }
+
+    const normAttr = geom.attributes.normal;
+    if (!normAttr || inspectedTris >= MAX_INV_TRIS) return;
+
+    normalMat.getNormalMatrix(node.matrixWorld);
+    const index = geom.getIndex();
+    const triCount = index ? Math.floor(index.count / 3) : Math.floor(pos.count / 3);
+    const limit = Math.min(triCount, MAX_INV_TRIS - inspectedTris);
+
+    for (let t = 0; t < limit; t += 1) {
+      const i0 = index ? index.getX(t * 3) : t * 3;
+      const i1 = index ? index.getX(t * 3 + 1) : t * 3 + 1;
+      const i2 = index ? index.getX(t * 3 + 2) : t * 3 + 2;
+
+      v0.fromBufferAttribute(pos, i0).applyMatrix4(node.matrixWorld);
+      v1.fromBufferAttribute(pos, i1).applyMatrix4(node.matrixWorld);
+      v2.fromBufferAttribute(pos, i2).applyMatrix4(node.matrixWorld);
+
+      e1.subVectors(v1, v0);
+      e2.subVectors(v2, v0);
+      geoN.crossVectors(e1, e2);
+      if (geoN.lengthSq() < 1e-12) continue;
+
+      n0.fromBufferAttribute(normAttr, i0).applyMatrix3(normalMat);
+      n1.fromBufferAttribute(normAttr, i1).applyMatrix3(normalMat);
+      n2.fromBufferAttribute(normAttr, i2).applyMatrix3(normalMat);
+      avgN.addVectors(n0, n1).add(n2);
+
+      if (geoN.dot(avgN) < 0) {
+        invBox.expandByPoint(v0);
+        invBox.expandByPoint(v1);
+        invBox.expandByPoint(v2);
+        invCount += 1;
+      }
+    }
+    inspectedTris += limit;
+  });
+
+  const invertedTarget =
+    invCount > 0 && !invBox.isEmpty()
+      ? (() => {
+          const c = new THREE.Vector3();
+          const s = new THREE.Vector3();
+          invBox.getCenter(c);
+          invBox.getSize(s);
+          return {
+            center: c,
+            radius: Math.max(s.length() * 0.5, modelRadius * 0.35),
+            found: true,
+          };
+        })()
+      : { center: modelCenter.clone(), radius: modelRadius * 0.78, found: false };
+
+  // Include world origin in scale target if pivot offset is visible
+  const scaleBox = modelBox.clone();
+  const basePivot = new THREE.Vector3(modelCenter.x, modelBox.min.y || 0, modelCenter.z);
+  if (basePivot.length() > modelRadius * 0.1 && basePivot.length() < modelRadius * 6) {
+    scaleBox.expandByPoint(new THREE.Vector3(0, 0, 0));
+  }
+  const scaleCenter = new THREE.Vector3();
+  const scaleSize = new THREE.Vector3();
+  scaleBox.getCenter(scaleCenter);
+  scaleBox.getSize(scaleSize);
+
+  const scaleTarget = {
+    center: scaleCenter,
+    radius: Math.max(scaleSize.length() * 0.55, modelRadius * 1.15),
+    found: true,
+  };
+
+  const rigTarget =
+    rigNodeCount > 0 && !rigBox.isEmpty()
+      ? (() => {
+          const c = new THREE.Vector3();
+          const s = new THREE.Vector3();
+          rigBox.getCenter(c);
+          rigBox.getSize(s);
+          return {
+            center: c,
+            radius: Math.max(s.length() * 0.55, modelRadius * 0.5),
+            found: true,
+          };
+        })()
+      : { center: modelCenter.clone(), radius: modelRadius * 0.85, found: false };
+
+  const uvTarget =
+    missingUvFound && !missingUvBox.isEmpty()
+      ? (() => {
+          const c = new THREE.Vector3();
+          const s = new THREE.Vector3();
+          missingUvBox.getCenter(c);
+          missingUvBox.getSize(s);
+          return {
+            center: c,
+            radius: Math.max(s.length() * 0.55, modelRadius * 0.5),
+            found: true,
+          };
+        })()
+      : { center: modelCenter.clone(), radius: modelRadius * 0.82, found: false };
+
+  const materialTarget =
+    matFound && !matBox.isEmpty()
+      ? (() => {
+          const c = new THREE.Vector3();
+          const s = new THREE.Vector3();
+          matBox.getCenter(c);
+          matBox.getSize(s);
+          return {
+            center: c,
+            radius: Math.max(s.length() * 0.55, modelRadius * 0.55),
+            found: true,
+          };
+        })()
+      : { center: modelCenter.clone(), radius: modelRadius * 0.82, found: false };
+
+  return {
+    NON_MANIFOLD_EDGES: nonManifoldTarget,
+    INVERTED_NORMALS: invertedTarget,
+    BOUNDING_BOX_SCALE: scaleTarget,
+    RIGGING: rigTarget,
+    UV: uvTarget,
+    MATERIAL: materialTarget,
+    DEFAULT: { center: modelCenter.clone(), radius: modelRadius, found: true },
+  };
+}
+
+/**
+ * Analyze a loaded Three.js Object3D to populate live Mesh Statistics HUD.
  */
 export function analyzeObject3D(objectRoot) {
   let meshCount = 0;
@@ -883,6 +944,7 @@ export function analyzeObject3D(objectRoot) {
   let missingNormals = false;
   let hasLodChain = false;
   let isRigged = false;
+  let boneCount = 0;
   let hasNormalMap = false;
   const materialSet = new Set();
 
@@ -894,7 +956,10 @@ export function analyzeObject3D(objectRoot) {
       hasLodChain = true;
     }
 
-    if (node.isSkinnedMesh || node.isBone) {
+    if (node.isBone) {
+      isRigged = true;
+      boneCount += 1;
+    } else if (node.isSkinnedMesh) {
       isRigged = true;
     }
 
@@ -970,6 +1035,7 @@ export function analyzeObject3D(objectRoot) {
     missingNormals,
     hasLodChain,
     isRigged,
+    boneCount,
     hasNormalMap,
     materialCount: materialSet.size,
     maxExtent: Math.max(size.x, size.y, size.z),

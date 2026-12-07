@@ -11,20 +11,20 @@ gsap.registerPlugin(ScrollTrigger);
  * Shared Slow Scroll-Reveal + Selective Slow 1-by-1 Masthead Title Reveal Hook
  * - [data-scroll-reveal]: deliberate smooth block reveal on scroll (1.15s–1.25s).
  * - [data-text-slow-chars]: deliberate slow 1-by-1 character reveal ONLY on hero/masthead H1 titles.
- * - [data-text-chars] & [data-text-words]: unified whole-heading reveal (appears all at once)
- *   for long sub-section headings like "Daftar Temuan Cacat..." and "Alur Validasi 4 Langkah...".
+ *   Never reverts onComplete (prevents font kerning snap after animation finishes); pass langKey +
+ *   key={lang} on the H1 element so switching ID | EN swaps the heading node cleanly.
+ * - [data-text-chars] & [data-text-words]: unified whole-heading reveal.
  * - [data-scroll-stagger]: deliberate staggered card/step group reveals on scroll.
  */
-export function useWorkspaceAnimations(containerRef, depsKey = "default") {
+export function useWorkspaceAnimations(containerRef, depsKey = "default", langKey = "") {
+  // Effect 1: Page blocks, sub-headings & staggered groups (never re-runs on language toggle)
   useEffect(() => {
     const root = containerRef?.current;
     if (!root || typeof window === "undefined") return undefined;
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return undefined;
 
     const triggers = [];
-    const splitters = [];
 
-    // 1. Deliberate slow scroll-reveal for cards, rows, and dossier panels
     const blocks = Array.from(root.querySelectorAll("[data-scroll-reveal]"));
     blocks.forEach((block, idx) => {
       const rect = block.getBoundingClientRect();
@@ -61,43 +61,6 @@ export function useWorkspaceAnimations(containerRef, depsKey = "default") {
       }
     });
 
-    // 2. Deliberate SLOW 1-by-1 character reveal for Masthead H1 titles
-    const slowCharEls = Array.from(root.querySelectorAll("[data-text-slow-chars]"));
-    slowCharEls.forEach((el) => {
-      try {
-        const sp = splitText(el, { chars: true });
-        if (!sp?.chars?.length) return;
-        splitters.push(sp);
-        gsap.set(sp.chars, { opacity: 0, y: 24 });
-
-        const runSlowChars = () => {
-          animate(sp.chars, {
-            opacity: [0, 1],
-            translateY: [24, 0],
-            duration: 920,
-            delay: stagger(44, { start: 140 }),
-            ease: "outExpo",
-          });
-        };
-
-        const rect = el.getBoundingClientRect();
-        if (rect.top < window.innerHeight * 0.92) {
-          runSlowChars();
-        } else {
-          const st = ScrollTrigger.create({
-            trigger: el,
-            start: "top 90%",
-            once: true,
-            onEnter: runSlowChars,
-          });
-          triggers.push(st);
-        }
-      } catch {
-        // Safe fallback
-      }
-    });
-
-    // 3. Unified smooth reveal for sub-section headings & lead copy (appears all at once)
     const headingEls = Array.from(root.querySelectorAll("[data-text-chars], [data-text-words]"));
     headingEls.forEach((el) => {
       const rect = el.getBoundingClientRect();
@@ -132,7 +95,6 @@ export function useWorkspaceAnimations(containerRef, depsKey = "default") {
       }
     });
 
-    // 4. Staggered child groups on scroll (step cards, tier cards, etc.)
     const groups = Array.from(root.querySelectorAll("[data-scroll-stagger]"));
     groups.forEach((group) => {
       const items = Array.from(group.querySelectorAll("[data-scroll-item]"));
@@ -175,6 +137,55 @@ export function useWorkspaceAnimations(containerRef, depsKey = "default") {
 
     return () => {
       triggers.forEach((t) => t.kill());
+    };
+  }, [containerRef, depsKey]);
+
+  // Effect 2: 1-by-1 character reveal (never reverts onComplete — zero kerning jump!)
+  useEffect(() => {
+    const root = containerRef?.current;
+    if (!root || typeof window === "undefined") return undefined;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return undefined;
+
+    const triggers = [];
+    const splitters = [];
+
+    const slowCharEls = Array.from(root.querySelectorAll("[data-text-slow-chars]"));
+    slowCharEls.forEach((el) => {
+      try {
+        const sp = splitText(el, { chars: true });
+        if (!sp?.chars?.length) return;
+        splitters.push(sp);
+        gsap.set(sp.chars, { opacity: 0, y: 24 });
+
+        const runSlowChars = () => {
+          animate(sp.chars, {
+            opacity: [0, 1],
+            translateY: [24, 0],
+            duration: 920,
+            delay: stagger(44, { start: 140 }),
+            ease: "outExpo",
+          });
+        };
+
+        const rect = el.getBoundingClientRect();
+        if (rect.top < window.innerHeight * 0.92) {
+          runSlowChars();
+        } else {
+          const st = ScrollTrigger.create({
+            trigger: el,
+            start: "top 90%",
+            once: true,
+            onEnter: runSlowChars,
+          });
+          triggers.push(st);
+        }
+      } catch {
+        // Safe fallback
+      }
+    });
+
+    return () => {
+      triggers.forEach((t) => t.kill());
       splitters.forEach((s) => {
         try {
           s?.revert?.();
@@ -183,5 +194,5 @@ export function useWorkspaceAnimations(containerRef, depsKey = "default") {
         }
       });
     };
-  }, [containerRef, depsKey]);
+  }, [containerRef, depsKey, langKey]);
 }

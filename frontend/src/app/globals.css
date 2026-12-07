@@ -131,36 +131,38 @@ table td {
 }
 
 /* Synthetic Logistics Dossier 4-Corner Acid-Lime L-Brackets + Frosted Translucent Obsidian Glass */
-.dossier-frame {
-  position: relative;
-  border: 1px solid rgba(201, 208, 214, 0.2);
-  background-color: rgba(14, 15, 18, 0.72);
-  -webkit-backdrop-filter: blur(12px);
-  backdrop-filter: blur(12px);
-  transition: border-color 240ms ease;
-}
+@layer components {
+  .dossier-frame {
+    position: relative;
+    border: 1px solid rgba(201, 208, 214, 0.2);
+    background-color: rgba(14, 15, 18, 0.72);
+    -webkit-backdrop-filter: blur(12px);
+    backdrop-filter: blur(12px);
+    transition: border-color 240ms ease;
+  }
 
-.glass-surface {
-  background-color: rgba(16, 18, 22, 0.68);
-  -webkit-backdrop-filter: blur(12px);
-  backdrop-filter: blur(12px);
-}
+  .glass-surface {
+    background-color: rgba(16, 18, 22, 0.68);
+    -webkit-backdrop-filter: blur(12px);
+    backdrop-filter: blur(12px);
+  }
 
-.dossier-frame::after {
-  content: "";
-  position: absolute;
-  inset: -1px;
-  pointer-events: none;
-  z-index: 10;
-  background:
-    linear-gradient(#c7ff2e, #c7ff2e) top left / 14px 2px no-repeat,
-    linear-gradient(#c7ff2e, #c7ff2e) top left / 2px 14px no-repeat,
-    linear-gradient(#c7ff2e, #c7ff2e) top right / 14px 2px no-repeat,
-    linear-gradient(#c7ff2e, #c7ff2e) top right / 2px 14px no-repeat,
-    linear-gradient(#c7ff2e, #c7ff2e) bottom left / 14px 2px no-repeat,
-    linear-gradient(#c7ff2e, #c7ff2e) bottom left / 2px 14px no-repeat,
-    linear-gradient(#c7ff2e, #c7ff2e) bottom right / 14px 2px no-repeat,
-    linear-gradient(#c7ff2e, #c7ff2e) bottom right / 2px 14px no-repeat;
+  .dossier-frame::after {
+    content: "";
+    position: absolute;
+    inset: -1px;
+    pointer-events: none;
+    z-index: 10;
+    background:
+      linear-gradient(#c7ff2e, #c7ff2e) top left / 14px 2px no-repeat,
+      linear-gradient(#c7ff2e, #c7ff2e) top left / 2px 14px no-repeat,
+      linear-gradient(#c7ff2e, #c7ff2e) top right / 14px 2px no-repeat,
+      linear-gradient(#c7ff2e, #c7ff2e) top right / 2px 14px no-repeat,
+      linear-gradient(#c7ff2e, #c7ff2e) bottom left / 14px 2px no-repeat,
+      linear-gradient(#c7ff2e, #c7ff2e) bottom left / 2px 14px no-repeat,
+      linear-gradient(#c7ff2e, #c7ff2e) bottom right / 14px 2px no-repeat,
+      linear-gradient(#c7ff2e, #c7ff2e) bottom right / 2px 14px no-repeat;
+  }
 }
 
 /* ============================================================

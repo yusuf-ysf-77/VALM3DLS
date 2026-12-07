@@ -2,15 +2,22 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { animate, stagger } from "animejs";
+import { useLanguage } from "@/lib/i18n/LanguageContext";
 
 export default function InferenceTracePanel({ traceLogs = [], sessionKey = "" }) {
+  const { t, localizeTraceLog } = useLanguage();
   const [tierFilter, setTierFilter] = useState("ALL");
   const tbodyRef = useRef(null);
 
+  const localizedLogs = useMemo(
+    () => traceLogs.map((entry) => localizeTraceLog(entry)),
+    [traceLogs, localizeTraceLog]
+  );
+
   const filteredLogs = useMemo(() => {
-    if (tierFilter === "ALL") return traceLogs;
-    return traceLogs.filter((t) => String(t.tier) === tierFilter);
-  }, [traceLogs, tierFilter]);
+    if (tierFilter === "ALL") return localizedLogs;
+    return localizedLogs.filter((entry) => String(entry.tier) === tierFilter);
+  }, [localizedLogs, tierFilter]);
 
   useEffect(() => {
     const tbody = tbodyRef.current;
@@ -30,10 +37,7 @@ export default function InferenceTracePanel({ traceLogs = [], sessionKey = "" })
   }, [sessionKey, tierFilter]);
 
   return (
-    <section
-      aria-labelledby="trace-log-heading"
-      className="dossier-frame"
-    >
+    <section aria-labelledby="trace-log-heading" className="dossier-frame">
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#c9d0d6]/16 bg-[#17191d]/75 px-5 py-4 backdrop-blur-md sm:px-6">
         <div>
           <div className="flex items-center gap-2.5">
@@ -44,27 +48,25 @@ export default function InferenceTracePanel({ traceLogs = [], sessionKey = "" })
               id="trace-log-heading"
               className="font-display text-2xl font-extrabold uppercase tracking-[0.03em] text-[#f7f7f1]"
             >
-              Explanation Facility · Inference Trace Log
+              {t.report.traceTitle}
             </h2>
           </div>
-          <p className="mt-0.5 text-xs text-[#c9d0d6]">
-            Rekaman siklus Match → Resolve (Salience &amp; Specificity) → Act (Refraction).
-          </p>
+          <p className="mt-0.5 text-xs text-[#c9d0d6]">{t.report.traceSub}</p>
         </div>
 
         <div className="flex flex-wrap items-center gap-1.5 font-mono text-[11px]">
-          {["ALL", "1", "2", "3"].map((t) => (
+          {["ALL", "1", "2", "3"].map((tier) => (
             <button
-              key={t}
+              key={tier}
               type="button"
-              onClick={() => setTierFilter(t)}
+              onClick={() => setTierFilter(tier)}
               className={`btn-tactile border px-3 py-1.5 font-bold ${
-                tierFilter === t
+                tierFilter === tier
                   ? "border-[#c7ff2e] bg-[#c7ff2e] text-[#0a0a0a]"
                   : "border-[#c9d0d6]/20 bg-[#111214] text-[#c9d0d6] hover:border-[#c7ff2e]"
               }`}
             >
-              {t === "ALL" ? `Semua (${traceLogs.length})` : `Tier ${t}`}
+              {tier === "ALL" ? `${t.report.filterAll} (${traceLogs.length})` : `Tier ${tier}`}
             </button>
           ))}
         </div>
@@ -86,7 +88,7 @@ export default function InferenceTracePanel({ traceLogs = [], sessionKey = "" })
             {filteredLogs.length === 0 ? (
               <tr>
                 <td colSpan={6} className="px-6 py-10 text-center text-[#6f7780]">
-                  Tidak ada baris jejak inferensi pada filter ini.
+                  {t.report.traceEmpty}
                 </td>
               </tr>
             ) : (
