@@ -1,0 +1,167 @@
+// Prisma Schema — Sistem Validasi Aset 3D Lintas-Software (Forward Chaining)
+// Target Database: PostgreSQL 16 (Docker Desktop)
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserRole {
+  USER
+  ADMIN
+}
+
+enum NormalConvention {
+  OPENGL
+  DIRECTX
+}
+
+enum RuleDomain {
+  SYSTEM
+  GEOMETRY
+  SCALE
+  UV
+  MATERIAL
+  RIGGING
+  DECISION
+}
+
+enum SeverityLevel {
+  INFO
+  WARNING
+  CRITICAL
+}
+
+enum FileFormat {
+  GLB
+  GLTF
+  FBX
+  OBJ
+}
+
+enum ValidationStatus {
+  PASS
+  WARNING
+  FAIL
+}
+
+model User {
+  id           String              @id @default(uuid()) @db.Uuid
+  name         String              @db.VarChar(100)
+  email        String              @unique @db.VarChar(150)
+  passwordHash String              @map("password_hash") @db.VarChar(255)
+  role         UserRole            @default(USER)
+  createdAt    DateTime            @default(now()) @map("created_at")
+  sessions     ValidationSession[]
+  editedRules  ValidationRule[]    @relation("RuleUpdatedBy")
+
+  @@map("users")
+}
+
+model SoftwareProfile {
+  id               String              @id @default(uuid()) @db.Uuid
+  code             String              @unique @db.VarChar(40)
+  name             String              @db.VarChar(100)
+  sourceSoftware   String              @map("source_software") @db.VarChar(50)
+  targetSoftware   String              @map("target_software") @db.VarChar(50)
+  unitScale        Float               @map("unit_scale")
+  upAxis           String              @map("up_axis") @db.VarChar(10)
+  handedness       String              @db.VarChar(20)
+  normalConvention NormalConvention    @map("normal_convention")
+  isActive         Boolean             @default(true) @map("is_active")
+  rules            ValidationRule[]
+  sessions         ValidationSession[]
+
+  @@map("software_profiles")
+}
+
+model ValidationRule {
+  id             String              @id @default(uuid()) @db.Uuid
+  // Nullable: null berarti aturan universal (ALL) yang berlaku di seluruh 4 rute bolak-balik
+  profileId      String?             @map("profile_id") @db.Uuid
+  updatedById    String?             @map("updated_by") @db.Uuid
+  ruleCode       String              @unique @map("rule_code") @db.VarChar(30)
+  name           String              @db.VarChar(160)
+  domain         RuleDomain
+  tier           Int                 @default(1) // 1 = Fakta Awal, 2 = Fakta Antara, 3 = Agregasi Keputusan
+  severity       SeverityLevel
+  salience       Int
+  conditionsJson Json                @map("conditions_json") @db.JsonB
+  actionsJson    Json                @map("actions_json") @db.JsonB
+  recommendation String              @db.Text
+  visualMarker   String?             @map("visual_marker") @db.VarChar(60)
+  isActive       Boolean             @default(true) @map("is_active")
+  createdAt      DateTime            @default(now()) @map("created_at")
+  updatedAt      DateTime            @updatedAt @map("updated_at")
+
+  profile        SoftwareProfile?    @relation(fields: [profileId], references: [id], onDelete: SetNull)
+  updatedBy      User?               @relation("RuleUpdatedBy", fields: [updatedById], references: [id], onDelete: SetNull)
+  defects        ValidationDefect[]
+  traceLogs      InferenceTraceLog[]
+
+  @@index([profileId, isActive])
+  @@index([domain, salience])
+  @@map("validation_rules")
+}
+
+model ValidationSession {
+  id            String              @id @default(uuid()) @db.Uuid
+  userId        String?             @map("user_id") @db.Uuid
+  profileId     String              @map("profile_id") @db.Uuid
+  fileName      String              @map("file_name") @db.VarChar(255)
+  fileFormat    FileFormat          @map("file_format")
+  fileSizeMb    Float               @map("file_size_mb")
+  triangleCount Int                 @map("triangle_count")
+  fastMode      Boolean             @default(false) @map("fast_mode")
+  overallStatus ValidationStatus    @map("overall_status")
+  processingMs  Int                 @map("processing_ms")
+  metricsJson   Json?               @map("metrics_json") @db.JsonB
+  createdAt     DateTime            @default(now()) @map("created_at")
+
+  user          User?               @relation(fields: [userId], references: [id], onDelete: SetNull)
+  profile       SoftwareProfile     @relation(fields: [profileId], references: [id])
+  defects       ValidationDefect[]
+  traceLogs     InferenceTraceLog[]
+
+  @@index([profileId, createdAt])
+  @@map("validation_sessions")
+}
+
+model ValidationDefect {
+  id               String            @id @default(uuid()) @db.Uuid
+  sessionId        String            @map("session_id") @db.Uuid
+  ruleId           String            @map("rule_id") @db.Uuid
+  domain           RuleDomain
+  severity         SeverityLevel
+  message          String            @db.Text
+  fixSteps         String            @map("fix_steps") @db.Text
+  visualMarkerJson Json?             @map("visual_marker_json") @db.JsonB
+
+  session          ValidationSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  rule             ValidationRule    @relation(fields: [ruleId], references: [id])
+
+  @@index([sessionId])
+  @@map("validation_defects")
+}
+
+model InferenceTraceLog {
+  id              String            @id @default(uuid()) @db.Uuid
+  sessionId       String            @map("session_id") @db.Uuid
+  ruleId          String            @map("rule_id") @db.Uuid
+  cycleStep       Int               @map("cycle_step")
+  conflictSetJson Json              @map("conflict_set_json") @db.JsonB
+  salienceUsed    Int               @map("salience_used")
+  specificityUsed Int               @map("specificity_used")
+  derivedFact     String            @map("derived_fact") @db.VarChar(120)
+  executedAt      DateTime          @default(now()) @map("executed_at")
+
+  session         ValidationSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  rule            ValidationRule    @relation(fields: [ruleId], references: [id])
+
+  @@index([sessionId, cycleStep])
+  @@map("inference_trace_logs")
+}
