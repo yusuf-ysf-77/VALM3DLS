@@ -8,13 +8,23 @@ import ValmedlsWordmark from "./ValmedlsWordmark";
 import UserProfileMenu from "@/components/auth/UserProfileMenu";
 import AuthModal from "@/components/auth/AuthModal";
 import { useLanguage } from "@/lib/i18n/LanguageContext";
+import { usePageReset } from "./PageResetProvider";
 
 export default function Navbar() {
   const pathname = usePathname();
   const { lang, setLang, t } = useLanguage();
+  const { triggerPageReset } = usePageReset();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
   const isLanding = pathname === "/";
+
+  const handleNavClick = (event, href) => {
+    setMobileOpen(false);
+    if (pathname === href) {
+      event.preventDefault();
+      triggerPageReset();
+    }
+  };
 
   const navItems = [
     { href: "/", label: t.nav.home, num: "01" },
@@ -47,6 +57,7 @@ export default function Navbar() {
           {/* VALMEDLS Acid-Lime Industrial Brand */}
           <Link
             href="/"
+            onClick={(e) => handleNavClick(e, "/")}
             className="btn-tactile group flex shrink-0 items-center gap-2.5 justify-self-start py-1 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#c7ff2e]"
             aria-label="VALMEDLS Home"
           >
@@ -83,6 +94,7 @@ export default function Navbar() {
                 <Link
                   key={item.href}
                   href={item.href}
+                  onClick={(e) => handleNavClick(e, item.href)}
                   className={`btn-tactile h-full px-3.5 font-display text-sm font-bold uppercase tracking-widest ${
                     active
                       ? "bg-[#c7ff2e] text-[#0a0a0a]"
@@ -171,7 +183,7 @@ export default function Navbar() {
                 <Link
                   key={item.href}
                   href={item.href}
-                  onClick={() => setMobileOpen(false)}
+                  onClick={(e) => handleNavClick(e, item.href)}
                   className={`flex items-center justify-between px-4 py-3 font-display text-base font-bold uppercase tracking-widest transition-colors ${
                     active
                       ? "bg-[#c7ff2e] text-[#0a0a0a]"

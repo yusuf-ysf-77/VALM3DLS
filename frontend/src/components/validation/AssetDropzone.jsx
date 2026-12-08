@@ -110,7 +110,10 @@ export default function AssetDropzone({ uploadedFile, onFileAccepted }) {
         </span>
       </div>
 
-      <div className="flex flex-1 flex-col justify-between p-5">
+        <div
+          data-inner-stagger
+          className="flex flex-1 flex-col justify-between p-5"
+        >
         {/* Industrial Drafting Dropzone */}
         <input
           ref={inputRef}
@@ -123,6 +126,7 @@ export default function AssetDropzone({ uploadedFile, onFileAccepted }) {
         <div
           role="button"
           tabIndex={0}
+          data-inner-item
           onClick={() => inputRef.current?.click()}
           onKeyDown={(e) => {
             if (e.key === "Enter" || e.key === " ") {
@@ -207,10 +211,11 @@ export default function AssetDropzone({ uploadedFile, onFileAccepted }) {
             <span>{t.validate.guideHeading}</span>
             <CrosshairMark size={18} className="text-[#c7ff2e]" />
           </div>
-          <ol className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+          <ol data-inner-stagger className="grid grid-cols-1 gap-2 sm:grid-cols-2">
             {t.validate.guideSteps.map((step) => (
               <li
                 key={step.num}
+                data-inner-item
                 className="flex items-start gap-3 border border-[#c9d0d6]/16 bg-[#14161a]/82 p-3 text-left"
               >
                 <span className="mt-0.5 inline-flex h-6 w-7 shrink-0 items-center justify-center bg-[#c7ff2e] font-mono text-[10px] font-extrabold text-[#0a0a0a]">

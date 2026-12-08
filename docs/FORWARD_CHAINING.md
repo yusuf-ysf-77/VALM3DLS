@@ -8,7 +8,8 @@ Dokumen ini mengunci implementasi algoritma sistem pakar berbasis aturan *Forwar
 
 Mesin inferensi harus bersifat **murni (*pure*), deterministik, dan deklaratif** (membaca array aturan JSON dari database, bukan `if-else` *hardcoded* per cacat).
 
-### Langkah Algoritma:
+### Langkah Algoritma
+
 1. **Inisialisasi *Working Memory* (`WM`):**
    - Salin seluruh fakta awal hasil ekstraksi *parser* 3D + metadata rute (`profileCode`).
    - Inisialisasi `firedRules = new Set()`, `defects = []`, `traceLogs = []`, `cycleStep = 0`.
@@ -35,6 +36,7 @@ Mesin inferensi harus bersifat **murni (*pure*), deterministik, dan deklaratif**
      - Jika `winner.actionsJson.setVerdict` ada (aturan Tingkat 3):
        - Tetapkan `overallStatus = winner.actionsJson.setVerdict` (berhenti setelah keputusan akhir pertama dengan *salience* tertinggi ditetapkan, misalnya `R-DEC-01` mendahului `R-DEC-02`..`R-DEC-05`).
      - **Explanation Facility:** Catat ke `traceLogs`:
+
        ```json
        {
          "cycleStep": 1,
@@ -45,6 +47,7 @@ Mesin inferensi harus bersifat **murni (*pure*), deterministik, dan deklaratif**
          "derivedFact": "fact:negative_scale_winding_flip = true"
        }
        ```
+
 3. **Keluaran Mesin:**
    `{ overallStatus, fastMode, defects, traceLogs, finalWorkingMemory, processingMs }`
 
@@ -55,6 +58,7 @@ Mesin inferensi harus bersifat **murni (*pure*), deterministik, dan deklaratif**
 Ekstraktor metrik pada `frontend/src/workers/validation.worker.js` harus memetakan berkas `.glb`/`.gltf`, `.fbx`, atau `.obj` ke objek fakta awal dengan nama kunci persis berikut agar cocok 100% dengan 65 aturan di `prisma/rules.seed.json`:
 
 ### 2.1 Sistem & Berkas
+
 - `file_format`: `"GLB" | "GLTF" | "FBX" | "OBJ" | string`
 - `file_size_mb`: `number`
 - `mesh_count`: `number`
@@ -62,6 +66,7 @@ Ekstraktor metrik pada `frontend/src/workers/validation.worker.js` harus memetak
 - `triangle_count`: `number`
 
 ### 2.2 Domain Geometri & Topologi
+
 - `nan_or_inf_vertices`: `number`
 - `non_manifold_edges`: `number` (+ array indeks/koordinat segmen tepi untuk sorotan merah 3D)
 - `zero_area_faces`: `number`
@@ -76,6 +81,7 @@ Ekstraktor metrik pada `frontend/src/workers/validation.worker.js` harus memetak
 - `max_submesh_vertices`: `number`
 
 ### 2.3 Domain Skala & Transformasi
+
 - `has_negative_scale`: `boolean` (salah satu komponen `scale.x/y/z < 0` atau determinan matriks < 0)
 - `has_zero_scale_axis`: `boolean` (salah satu `Math.abs(scale) < 1e-6`)
 - `unit_scale_factor`: `number` (metadata FBX `UnitScaleFactor` atau default `1.0`)
@@ -90,6 +96,7 @@ Ekstraktor metrik pada `frontend/src/workers/validation.worker.js` harus memetak
 - `handedness_flipped_warning`: `boolean`
 
 ### 2.4 Domain Koordinat UV & Lightmap
+
 - `uv_channel_count`: `number` (`0`, `1`, `2`, dst.)
 - `uv0_has_nan_or_inf`: `boolean`
 - `is_static_mesh`: `boolean` (`!is_rigged`)
@@ -99,6 +106,7 @@ Ekstraktor metrik pada `frontend/src/workers/validation.worker.js` harus memetak
 - `uv0_out_of_bounds_ratio`: `number` (`0.0` - `1.0`)
 
 ### 2.5 Domain Material PBR & Peta Normal
+
 - `material_count`: `number`
 - `unused_material_slots`: `number`
 - `non_power_of_two_textures`: `number`
@@ -109,6 +117,7 @@ Ekstraktor metrik pada `frontend/src/workers/validation.worker.js` harus memetak
 - `has_mtl_reference`: `boolean` (khusus `.obj`, cek direktif `mtllib`)
 
 ### 2.6 Domain Rigging & Skinning
+
 - `is_rigged`: `boolean`
 - `unnormalized_skin_weights`: `number` (jumlah *vertex* dengan `Math.abs(sumWeights - 1.0) > 0.01`)
 - `unweighted_vertices`: `number`
@@ -124,6 +133,7 @@ Ekstraktor metrik pada `frontend/src/workers/validation.worker.js` harus memetak
 ## 3. Target White-Box Unit Testing (Jest)
 
 Suite pengujian Jest pada `backend/src/inference/*.spec.ts` wajib memverifikasi minimal 8 kelompok skenario berikut hingga lulus 100%:
+
 1. Siklus dasar *Match-Resolve-Act* pada aset bersih -> memicu `R-DEC-05` (`PASS`).
 2. Pengujian **Refraction**: aturan tidak pernah terpicu dua kali oleh fakta yang sama dan bebas *infinite loop*.
 3. Pengujian **Salience**: aturan berprioritas tinggi (`R-SCL-01`, *salience* 95) selalu dieksekusi sebelum aturan prioritas lebih rendah (`R-GEO-02`, *salience* 91).

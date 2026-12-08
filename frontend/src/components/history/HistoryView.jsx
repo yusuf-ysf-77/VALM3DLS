@@ -13,6 +13,7 @@ import InteractiveTriangleBackdrop from "@/components/common/InteractiveTriangle
 import { useWorkspaceAnimations } from "@/lib/useWorkspaceAnimations";
 import { useAuth } from "@/lib/authContext";
 import { useLanguage } from "@/lib/i18n/LanguageContext";
+import { useLoadingPopup, useTrackLoading } from "@/components/common/LoadingPopupProvider";
 
 function formatTimestamp(iso, locale) {
   try {
@@ -30,6 +31,7 @@ function formatTimestamp(iso, locale) {
 
 export default function HistoryView() {
   const { lang, t } = useLanguage();
+  const { isTaskActive } = useLoadingPopup();
   const {
     user,
     accessToken,
@@ -55,7 +57,15 @@ export default function HistoryView() {
   const maxQuota = historyLimit || 10;
   const loading = isAuthenticated && loadedToken !== accessToken;
 
-  useWorkspaceAnimations(pageRef, `history-${isAuthenticated ? "auth" : "guest"}`, lang);
+  useTrackLoading(
+    "history-fetch",
+    loading,
+    t.loading.loadingHistoryTitle,
+    t.loading.loadingHistorySub
+  );
+
+  const pageReady = !loading && !isTaskActive("history-fetch");
+  useWorkspaceAnimations(pageRef, `history-${isAuthenticated ? "auth" : "guest"}`, lang, pageReady);
 
   useEffect(() => {
     let cancelled = false;
@@ -124,6 +134,7 @@ export default function HistoryView() {
   }, [activeSessions, routeFilter, statusFilter, query]);
 
   useEffect(() => {
+    if (!pageReady) return;
     const tbody = tbodyRef.current;
     if (!tbody || typeof window === "undefined") return;
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
@@ -141,7 +152,7 @@ export default function HistoryView() {
         });
       },
     });
-  }, [routeFilter, statusFilter, query, activeSessions.length]);
+  }, [pageReady, routeFilter, statusFilter, query, activeSessions.length]);
 
   const stats = useMemo(() => {
     let pass = 0;
@@ -174,10 +185,14 @@ export default function HistoryView() {
         {/* ROW 1 — 3-Tone Synthetic Logistics Audit Masthead */}
         <section
           data-scroll-reveal
+          data-scroll-stagger
           className="dossier-frame grid grid-cols-1 lg:grid-cols-12"
         >
           {/* Left 4-Col Solid Electric Acid-Lime Block */}
-          <div className="flex flex-col justify-between border-b border-[#0a0a0a] bg-[#c7ff2e] p-6 text-[#0a0a0a] sm:p-7 lg:col-span-4 lg:border-b-0 lg:border-r">
+          <div
+            data-scroll-item
+            className="flex flex-col justify-between border-b border-[#0a0a0a] bg-[#c7ff2e] p-6 text-[#0a0a0a] sm:p-7 lg:col-span-4 lg:border-b-0 lg:border-r"
+          >
             <div className="flex items-center justify-between font-mono text-[10px] font-bold uppercase tracking-[0.18em]">
               <span>{t.history.sector}</span>
               <CornerArrowMark size={22} className="text-[#0a0a0a]" />
@@ -215,7 +230,10 @@ export default function HistoryView() {
           </div>
 
           {/* Right 8-Col Dark Obsidian Telemetry Deck */}
-          <div className="flex flex-col justify-between p-6 sm:p-7 lg:col-span-8">
+          <div
+            data-scroll-item
+            className="flex flex-col justify-between p-6 sm:p-7 lg:col-span-8"
+          >
             <div className="mb-4 flex flex-wrap items-center justify-between gap-2 font-mono text-[10px] font-bold uppercase tracking-[0.16em] text-[#6f7780]">
               <span>{t.history.distHeader}</span>
               <div className="flex items-center gap-2.5">
@@ -228,7 +246,7 @@ export default function HistoryView() {
               </div>
             </div>
 
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+            <div data-inner-stagger className="grid grid-cols-2 gap-3 sm:grid-cols-4">
               {[
                 {
                   idx: "01",
@@ -261,6 +279,7 @@ export default function HistoryView() {
               ].map((k) => (
                 <div
                   key={k.idx}
+                  data-inner-item
                   className={`flex h-full flex-col justify-between border border-[#c9d0d6]/16 border-t-2 bg-[#17191d]/72 p-4 backdrop-blur-md transition-colors hover:border-[#c7ff2e]/45 ${k.accent}`}
                 >
                   <div className="flex items-center justify-between font-mono text-[10px] font-bold">
@@ -290,13 +309,13 @@ export default function HistoryView() {
               </div>
               <div className="flex h-3 w-full overflow-hidden border border-[#c9d0d6]/25 bg-[#0a0a0a]">
                 {isAuthenticated && stats.pass > 0 && (
-                  <div className="h-full bg-[#10b981]" style={{ width: `${stats.passPct}%` }} />
+                  <div data-bar-reveal className="h-full bg-[#10b981]" style={{ width: `${stats.passPct}%` }} />
                 )}
                 {isAuthenticated && stats.warn > 0 && (
-                  <div className="h-full bg-[#f59e0b]" style={{ width: `${stats.warnPct}%` }} />
+                  <div data-bar-reveal className="h-full bg-[#f59e0b]" style={{ width: `${stats.warnPct}%` }} />
                 )}
                 {isAuthenticated && stats.fail > 0 && (
-                  <div className="h-full bg-[#ef4444]" style={{ width: `${stats.failPct}%` }} />
+                  <div data-bar-reveal className="h-full bg-[#ef4444]" style={{ width: `${stats.failPct}%` }} />
                 )}
               </div>
             </div>
@@ -306,8 +325,11 @@ export default function HistoryView() {
         {/* GUEST LOCKED VIEW — No fake INITIAL_SESSIONS or localStorage leaks */}
         {!isAuthenticated ? (
           <section data-scroll-reveal className="dossier-frame border-b-4 border-b-[#c7ff2e]">
-            <div className="grid grid-cols-1 lg:grid-cols-12">
-              <div className="flex flex-col justify-between border-b border-[#c9d0d6]/16 bg-[#111214]/90 p-7 sm:p-9 lg:col-span-8 lg:border-b-0 lg:border-r">
+            <div data-scroll-stagger className="grid grid-cols-1 lg:grid-cols-12">
+              <div
+                data-scroll-item
+                className="flex flex-col justify-between border-b border-[#c9d0d6]/16 bg-[#111214]/90 p-7 sm:p-9 lg:col-span-8 lg:border-b-0 lg:border-r"
+              >
                 <div>
                   <span className="inline-flex items-center gap-2 border border-[#c7ff2e]/45 bg-[#c7ff2e]/12 px-3 py-1 font-mono text-[10px] font-bold uppercase tracking-[0.16em] text-[#c7ff2e]">
                     <svg width="12" height="12" viewBox="0 0 16 16" fill="none" aria-hidden="true">
@@ -328,7 +350,11 @@ export default function HistoryView() {
                     <span>{t.history.lockedEyebrow}</span>
                   </span>
 
-                  <h2 className="font-display mt-5 text-4xl font-extrabold uppercase leading-[0.95] text-[#f7f7f1] sm:text-5xl">
+                  <h2
+                    key={`hl-${lang}`}
+                    data-text-slow-chars
+                    className="font-display mt-5 text-4xl font-extrabold uppercase leading-[0.95] text-[#f7f7f1] sm:text-5xl"
+                  >
                     {t.history.lockedTitle}
                   </h2>
 
@@ -356,7 +382,10 @@ export default function HistoryView() {
                 </div>
               </div>
 
-              <div className="flex flex-col justify-between bg-[#f7f7f1] p-7 text-[#0a0a0a] lg:col-span-4">
+              <div
+                data-scroll-item
+                className="flex flex-col justify-between bg-[#f7f7f1] p-7 text-[#0a0a0a] lg:col-span-4"
+              >
                 <div>
                   <p className="font-mono text-[10px] font-bold uppercase tracking-[0.16em] text-[#6f7780]">
                     ROLLING QUOTA // PRIVATE LEDGER
@@ -422,11 +451,13 @@ export default function HistoryView() {
             {/* ROW 2 — Filter Bar */}
             <section
               data-scroll-reveal
+              data-inner-stagger
               className="dossier-frame flex flex-col gap-3 p-4 lg:flex-row lg:items-center lg:justify-between"
             >
               <div className="flex min-w-0 flex-1 flex-col gap-2.5 sm:flex-row sm:items-center">
                 <input
                   id="history-search"
+                  data-inner-item
                   name="historySearch"
                   type="search"
                   value={query}
@@ -436,20 +467,22 @@ export default function HistoryView() {
                   className="h-9 min-w-50 flex-1 border border-[#c9d0d6]/25 bg-[#17191d] px-3.5 text-xs text-[#f7f7f1] placeholder:text-[#6f7780] focus:border-[#c7ff2e] focus:bg-[#0a0a0a] focus:outline-none sm:max-w-sm"
                 />
 
-                <DossierSelect
-                  id="history-route"
-                  value={routeFilter}
-                  onChange={setRouteFilter}
-                  ariaLabel={t.history.allRoutes}
-                  className="w-full sm:w-58.75"
-                  options={[
-                    { value: "ALL", label: t.history.allRoutes },
-                    ...profiles.map((p) => ({
-                      value: p.code,
-                      label: p.name.replace("->", "→"),
-                    })),
-                  ]}
-                />
+                <div data-inner-item className="w-full sm:w-58.75">
+                  <DossierSelect
+                    id="history-route"
+                    value={routeFilter}
+                    onChange={setRouteFilter}
+                    ariaLabel={t.history.allRoutes}
+                    className="w-full"
+                    options={[
+                      { value: "ALL", label: t.history.allRoutes },
+                      ...profiles.map((p) => ({
+                        value: p.code,
+                        label: p.name.replace("->", "→"),
+                      })),
+                    ]}
+                  />
+                </div>
               </div>
 
               <div className="grid grid-cols-4 gap-1.5 font-mono text-[11px]">
@@ -457,6 +490,7 @@ export default function HistoryView() {
                   <button
                     key={st}
                     type="button"
+                    data-inner-item
                     onClick={() => setStatusFilter(st)}
                     className={`btn-tactile h-9 w-full border px-2 text-center font-bold sm:w-22 ${
                       statusFilter === st

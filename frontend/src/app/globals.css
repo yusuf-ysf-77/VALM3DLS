@@ -322,9 +322,90 @@ table td {
 
 @media (prefers-reduced-motion: reduce) {
   .animate-valmedls-marquee,
-  .animate-scroll-cue-drop {
-    animation: none;
+  .animate-scroll-cue-drop,
+  .animate-valmedls-spin,
+  .animate-valmedls-counter,
+  .animate-valmedls-scan,
+  .animate-stage-beam,
+  .animate-stage-chevron {
+    animation: none !important;
   }
+}
+
+@keyframes valmedls-reticle-spin {
+  0% {
+    transform: rotate(0deg);
+  }
+  100% {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes valmedls-reticle-counter {
+  0% {
+    transform: rotate(360deg);
+  }
+  100% {
+    transform: rotate(0deg);
+  }
+}
+
+@keyframes valmedls-scan-sweep {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(260%);
+  }
+}
+
+@keyframes valmedls-stage-beam {
+  0% {
+    transform: translateY(-100%);
+    opacity: 0;
+  }
+  20% {
+    opacity: 1;
+  }
+  80% {
+    opacity: 1;
+  }
+  100% {
+    transform: translateY(260%);
+    opacity: 0;
+  }
+}
+
+@keyframes valmedls-stage-chevron {
+  0%,
+  100% {
+    opacity: 0.2;
+    transform: translateY(-2px);
+  }
+  50% {
+    opacity: 1;
+    transform: translateY(2px);
+  }
+}
+
+.animate-valmedls-spin {
+  animation: valmedls-reticle-spin 2.4s linear infinite;
+}
+
+.animate-valmedls-counter {
+  animation: valmedls-reticle-counter 3.2s linear infinite;
+}
+
+.animate-valmedls-scan {
+  animation: valmedls-scan-sweep 1.35s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+.animate-stage-beam {
+  animation: valmedls-stage-beam 1.9s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+.animate-stage-chevron {
+  animation: valmedls-stage-chevron 1.4s ease-in-out infinite;
 }
 
 /* ============================================================

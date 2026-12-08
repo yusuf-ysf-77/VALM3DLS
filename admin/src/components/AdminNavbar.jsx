@@ -1,6 +1,8 @@
 "use client";
 
+import { useEffect, useRef } from "react";
 import Image from "next/image";
+import { animate, stagger } from "animejs";
 import ValmedlsWordmark from "./common/ValmedlsWordmark";
 import { ButtonArrow } from "./common/DossierMarks";
 import { USER_APP_URL } from "@/lib/apiClient";
@@ -9,14 +11,47 @@ export default function AdminNavbar({
   activeTab,
   onSelectTab,
   onOpenManagement,
+  onBrandReset,
   backendStatus,
   rulesCount,
 }) {
+  const navRowRef = useRef(null);
+
+  useEffect(() => {
+    const row = navRowRef.current;
+    if (!row || typeof window === "undefined") return undefined;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return undefined;
+    const cols = row.querySelectorAll("[data-nav-stagger]");
+    if (!cols.length) return undefined;
+    animate(cols, {
+      opacity: [0, 1],
+      translateY: [-12, 0],
+      duration: 720,
+      delay: stagger(90, { start: 40 }),
+      ease: "outExpo",
+      onComplete: () => {
+        cols.forEach((el) => {
+          el.style.transform = "";
+        });
+      },
+    });
+    return undefined;
+  }, []);
+
   return (
     <header className="fixed left-0 right-0 top-0 z-50 border-b border-[#c9d0d6]/16 bg-[#0a0a0a]/86 backdrop-blur-md">
-      <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-3 px-4 sm:px-8">
+      <div
+        ref={navRowRef}
+        className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-3 px-4 sm:px-8"
+      >
         {/* Left Brand */}
-        <div className="flex items-center gap-3">
+        <button
+          type="button"
+          data-nav-stagger
+          onClick={() => (onBrandReset ? onBrandReset() : onSelectTab(activeTab))}
+          className="btn-tactile flex items-center gap-3 text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-[#c7ff2e]"
+          aria-label="Reset halaman Admin VALMEDLS ke atas"
+        >
           <Image
             src="/logo.png"
             alt="VALMEDLS Logo"
@@ -39,10 +74,11 @@ export default function AdminNavbar({
               ORIGIN GUARD PROTECTED · NO LOGIN REQUIRED
             </span>
           </div>
-        </div>
+        </button>
 
         {/* Center Direct Navigation Tabs */}
         <nav
+          data-nav-stagger
           aria-label="Navigasi Manajemen Admin VALMEDLS"
           className="hidden h-10 items-center gap-px border border-[#c9d0d6]/18 bg-[#111214]/80 p-1 md:flex"
         >
@@ -73,7 +109,7 @@ export default function AdminNavbar({
         </nav>
 
         {/* Right Controls: Connection Indicator + User App Link + Primary "Admin / Manajemen" Button */}
-        <div className="flex items-center gap-2">
+        <div data-nav-stagger className="flex items-center gap-2">
           <span
             className={`hidden h-10 items-center gap-2 border px-3 font-mono text-[10px] font-bold uppercase lg:inline-flex ${
               backendStatus === "online"

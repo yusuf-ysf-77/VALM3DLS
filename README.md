@@ -19,10 +19,19 @@
   - **Web User (`frontend/`, port `3000`, 100% JavaScript `.js`/`.jsx`):** Publik, bebas tombol/halaman admin, mendukung **Bilingual `ID | EN`** (termasuk terjemahan 65 aturan), **Mode Tamu** penuh (100% validasi + Viewport 3D + Trace Log + Ekspor JSON/PDF tanpa menyimpan riwayat), serta **Login Akun (Email/Password + Google OAuth)** untuk **Riwayat Privat Rolling 10 Sesi Terbaru** per akun.
   - **Web Admin (`admin/`, port `3001`, 100% JavaScript `.js`/`.jsx`):** Aplikasi manajemen terpisah **tanpa halaman login** (klik tombol *Admin / Manajemen* langsung mengelola 65 aturan JSONB, Reset Seed, dan 4 profil rute). Endpoint mutasi backend diamankan ketat oleh **`AdminOriginGuard`** yang hanya mengizinkan origin `http://localhost:3001` (`ADMIN_ORIGIN`) dan menolak port `3000`/origin asing dengan HTTP `403 Forbidden`.
   - **Backend API (`backend/`, port `4000`, TypeScript `.ts` + NestJS + Prisma v6 + PostgreSQL 16):** RESTful API terisolasi dengan `AdminOriginGuard`, `JwtAuthGuard`, verifikasi token Google OAuth, dan pemangkasan atomik *rolling limit* 10 riwayat per akun.
-- **Viewport Inspeksi 3D Ala Blender & Interactive Defect Inspector:**
-  - **Shading Bar Top-Right:** Toggle **X-Ray**, 3 tombol bulat shading (**Wireframe**, **Solid** Matte Clay + Cavity, **Material Preview** PBR + Studio IBL `RoomEnvironment`/`PMREMGenerator`), dan **Overlays Popover** (*Face Orientation* Biru/Merah, *Non-Manifold Edges*, *Bounding Box & Floor Grid*, *Wireframe Overlay*, *Mesh Statistics HUD*, *Rig Skeleton Helper*).
-  - **Interactive 3D Axis Gizmo:** 6 kutub (`±X`, `±Y`, `±Z`) tersinkron real-time dengan `OrbitControls` + tombol *Reset View* & Zoom.
-  - **Interactive Defect Inspector + Camera Focus:** Mengklik temuan cacat pada panel viewport atau laporan akan menganimasikan kamera secara halus menuju lokasi spasial cacat dan otomatis mengaktifkan overlay Blender yang relevan.
+- **Viewport Inspeksi 3D Ala Blender & Diagnostik 5 Domain (`frontend/src/components/three/`):**
+  - **Modularisasi Komponen:** Terdiri dari `AssetViewport3D.jsx` (orkestrator WebGL, kamera Perspective/Orthographic, Raycaster, animasi fokus), `ViewportToolbar.jsx` (Shading Bar & kontrol kamera), `ViewportOutlinerPanel.jsx` (Scene Outliner kiri), `ViewportInspectorNPanel.jsx` (N-Panel kanan 5 tab), `UvInspectorCanvas.jsx` (kanvas UV 2D interaktif), `meshDiagnostics.js` (ekstraktor spasial 5 domain), dan `viewportHelpers.js` (UV Checker prosedural, referensi skala 1,75 m, 3 preset cahaya, dan pembersihan GPU menyeluruh).
+  - **Shading Bar, 3 Lighting Preset, & Kontrol Kamera (`ViewportToolbar.jsx`):** Toggle **X-Ray**, 3 tombol shading (**Wireframe**, **Solid** Matte Clay + Cavity, **Material Preview** PBR + IBL `RoomEnvironment`/`PMREMGenerator`), 3 Lighting Preset (**Studio**, **Neutral**, **Dark Rim**), toggle **UV Checker**, referensi tinggi manusia **1,75 m** + peringatan konflik skala `100×` (Blender ↔ UE5), toggle kamera **Perspective / Orthographic**, **Auto-Rotate**, **Focus Selected**, **Screenshot PNG** (render sinkron hemat VRAM), dan **Fullscreen** (Fullscreen API + fallback CSS).
+  - **Collapsible Outliner Kiri & Click-to-Inspect (`THREE.Raycaster`):** Menampilkan hierarki sub-mesh, material, dan tulang rig lengkap dengan klik pilih sub-mesh langsung dari kanvas 3D atau Outliner, tombol **Hide/Show** per sub-mesh, dan tombol **Isolasi (Solo)**.
+  - **Collapsible N-Panel Kanan 5 Tab (`Objek`, `UV 2D`, `Material`, `Rig`, `Cacat`):**
+    1. **Objek / Transform:** Metrik lokal sub-mesh terpilih (segitiga, vertex, posisi/rotasi/skala, status unapplied/negative scale), dimensi total `X × Y × Z`, dan jarak Pivot Offset ke `(0,0,0)`.
+    2. **UV 2D (`UvInspectorCanvas.jsx`):** Kanvas HTML5 2D dengan kotak batas `[0, 1]`, zoom/pan, peralihan kanal `UV0`/`UV2 (Lightmap)`, sorotan merah pada segitiga keluar `[0, 1]` atau tumpang tindih, serta tombol UV Checker 3D.
+    3. **Material:** Daftar material, slot kosong, resolusi tekstur, status PoT / NPOT, peringatan `>4K`, dan kecocokan konvensi Normal Map (`OpenGL +Y` vs `DirectX -Y`) terhadap rute aktif.
+    4. **Rig:** Status rigged/static, jumlah tulang, deteksi root `Armature`, tulang daun `_end`, nama tulang duplikat, skala non-uniform, batas pengaruh bobot maksimum per vertex, dan jumlah vertex tanpa bobot.
+    5. **Cacat:** Daftar temuan spasial interaktif yang menyinkronkan fokus kamera 3D dan overlay otomatis.
+  - **Overlay Diagnostik Spasial 5 Domain:** Selain *Face Orientation* (Biru/Merah), *Non-Manifold Edges*, *Bounding Box*, *Wireframe Overlay*, *Floor Grid*, dan *Rig Skeleton*, tersedia layer terpisah untuk *Zero-Area Faces*, *Degenerate Triangles*, *Loose Vertices / Edges*, *Pivot Offset Vector* (garis putus-putus + label jarak ke `(0,0,0)`), dan *Unweighted Vertices*.
+  - **Interactive 3D Axis Gizmo & Pintasan Keyboard Ala Blender:** Gizmo 6 kutub (`±X`, `±Y`, `±Z`) + pintasan `F` (Focus Selected/Reset), `O` (Outliner), `N` (N-Panel), `5` (Perspective/Orthographic), `Alt+Z` (X-Ray), serta `1` / `3` / `7` (Depan / Samping / Atas) yang otomatis nonaktif saat fokus di input teks atau saat modal terbuka.
+  - **Pengaman Mode Cepat (`R-SYS-05`, `>500.000` Segitiga) & Zero Memory Leak:** Menonaktifkan WebGL Three.js, kanvas UV 2D, raycaster, serta membersihkan seluruh resource GPU (`.dispose()`, `cancelAnimationFrame`, `URL.revokeObjectURL`) otomatis saat Mode Cepat aktif, toggle 3D dimatikan, berganti berkas, atau unmount.
 
 ---
 
@@ -89,6 +98,7 @@ npm run start:dev
 ```
 
 #### Konfigurasi Opsional Google OAuth (`GOOGLE_CLIENT_ID`)
+
 - Secara default, `GOOGLE_CLIENT_ID=` di `backend/.env` dibiarkan kosong sehingga server berjalan aman tanpa crash (tombol *Lanjutkan dengan Google* menampilkan informasi non-error, sedangkan Login/Daftar Email & Password berfungsi penuh).
 - Untuk mengaktifkan login Google nyata:
   1. Buat **OAuth 2.0 Web Client ID** di Google Cloud Console dengan Authorized JavaScript Origin `http://localhost:3000`.
@@ -146,5 +156,6 @@ npm run dev
 | **Backend RESTful API** | `http://localhost:4000/api` | NestJS + Prisma ORM v6 |
 | **pgAdmin 4** | `http://localhost:5050` | `admin@assetvalidator.local` / `admin_dev_password` |
 
-**Akun Demo Pengguna (Seed PostgreSQL):**
+### Akun Demo Pengguna (Seed PostgreSQL)
+
 - Email: `creator@valmedls.local` · Password: `CreatorValmedls2026!`

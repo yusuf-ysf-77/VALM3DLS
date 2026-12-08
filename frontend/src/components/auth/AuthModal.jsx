@@ -7,6 +7,7 @@ import { useAuth } from "@/lib/authContext";
 import { useLanguage } from "@/lib/i18n/LanguageContext";
 import { fetchAuthConfigApi } from "@/lib/apiClient";
 import { useLenisControl } from "@/components/common/SmoothScrollProvider";
+import { useTrackLoading } from "@/components/common/LoadingPopupProvider";
 import { ButtonArrow, CrosshairMark } from "@/components/common/DossierMarks";
 
 export default function AuthModal() {
@@ -36,6 +37,13 @@ export default function AuthModal() {
 
   const googleBtnHostRef = useRef(null);
   const [lastOpenTick, setLastOpenTick] = useState(false);
+
+  useTrackLoading(
+    "auth-submit",
+    submitting,
+    t.loading.authTitle,
+    t.loading.authSub
+  );
 
   if (authModalOpen !== lastOpenTick) {
     setLastOpenTick(authModalOpen);
@@ -206,11 +214,11 @@ export default function AuthModal() {
         <div className="flex items-center justify-between gap-3 border-b border-[#0a0a0a] bg-[#c7ff2e] px-6 py-4 text-[#0a0a0a]">
           <div className="flex items-center gap-3">
             <Image
-              src="/logo.png"
+              src="/logo-inverted.png"
               alt="VALMEDLS Logo"
               width={36}
               height={36}
-              className="h-9 w-9 shrink-0 border border-[#0a0a0a] object-cover"
+              className="h-9 w-9 shrink-0 object-cover"
             />
             <div>
               <p className="font-mono text-[10px] font-bold uppercase tracking-[0.16em] opacity-80">

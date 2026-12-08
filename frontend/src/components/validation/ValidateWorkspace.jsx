@@ -14,6 +14,7 @@ import { INITIAL_RULES, SOFTWARE_PROFILES } from "@/mock/mockData";
 import { createSessionApi, fetchProfilesApi, fetchRulesApi } from "@/lib/apiClient";
 import { useAuth } from "@/lib/authContext";
 import { useLanguage } from "@/lib/i18n/LanguageContext";
+import { useLoadingPopup, useTrackLoading } from "@/components/common/LoadingPopupProvider";
 
 const VALID_API_FORMATS = new Set(["GLB", "GLTF", "FBX", "OBJ"]);
 
@@ -62,6 +63,7 @@ function buildCreateSessionPayload(sessionObj) {
 export default function ValidateWorkspace() {
   const { lang, t } = useLanguage();
   const { isAuthenticated, openAuthModal, setHistoryStats, logout } = useAuth();
+  const { isTaskActive } = useLoadingPopup();
 
   const [profiles, setProfiles] = useState(SOFTWARE_PROFILES);
   const [rules, setRules] = useState(INITIAL_RULES);
@@ -69,8 +71,6 @@ export default function ValidateWorkspace() {
   const [syncNotice, setSyncNotice] = useState("");
   const [verdictToast, setVerdictToast] = useState(null); // { seq, status, fileName, routeName, crit, warn, info }
   const [toastVisible, setToastVisible] = useState(false);
-  const [showAnalyzingToast, setShowAnalyzingToast] = useState(false);
-  const analyzingTimerRef = useRef(null);
 
   const pageRef = useRef(null);
   const viewportSectionRef = useRef(null);
@@ -87,6 +87,7 @@ export default function ValidateWorkspace() {
   const [uploadedFile, setUploadedFile] = useState(null);
   const [session, setSession] = useState(null);
   const [isAnalyzing, setIsAnalyzing] = useState(false);
+  const [isSavingSession, setIsSavingSession] = useState(false);
   const [workerError, setWorkerError] = useState("");
 
   const [inspectedDefect, setInspectedDefect] = useState(null);
@@ -115,15 +116,27 @@ export default function ValidateWorkspace() {
     return () => window.clearTimeout(timer);
   }, [verdictToast, toastVisible]);
 
-  useEffect(() => {
-    return () => {
-      if (analyzingTimerRef.current) {
-        window.clearTimeout(analyzingTimerRef.current);
-      }
-    };
-  }, []);
+  const pageReady = backendStatus !== "checking" && !isTaskActive("validate-kb");
+  useWorkspaceAnimations(pageRef, "validate", lang, pageReady);
 
-  useWorkspaceAnimations(pageRef, "validate", lang);
+  useTrackLoading(
+    "validate-kb",
+    backendStatus === "checking",
+    t.loading.loadingKbTitle,
+    t.loading.loadingKbSub
+  );
+  useTrackLoading(
+    "validate-worker",
+    isAnalyzing,
+    t.loading.analyzingTitle,
+    t.loading.analyzingSub
+  );
+  useTrackLoading(
+    "validate-save",
+    isSavingSession,
+    t.loading.savingSessionTitle,
+    t.loading.savingSessionSub
+  );
 
   // Load 4 software profiles & active rules from NestJS RESTful API
   useEffect(() => {
@@ -167,6 +180,7 @@ export default function ValidateWorkspace() {
         return;
       }
 
+      setIsSavingSession(true);
       try {
         const saved = await createSessionApi(buildCreateSessionPayload(localSession));
         if (expectedReqId !== null && expectedReqId !== requestIdRef.current) {
@@ -200,6 +214,8 @@ export default function ValidateWorkspace() {
                 : "Validasi berhasil dihitung, namun gagal menyimpan ke PostgreSQL.")
           );
         }
+      } finally {
+        setIsSavingSession(false);
       }
     },
     [setHistoryStats, logout]
@@ -267,11 +283,6 @@ export default function ValidateWorkspace() {
         createdAt: msg.timestamp || new Date().toISOString(),
       };
 
-      if (analyzingTimerRef.current) {
-        window.clearTimeout(analyzingTimerRef.current);
-        analyzingTimerRef.current = null;
-      }
-      setShowAnalyzingToast(false);
       setWorkerError(msg.parseError || "");
       setSession(nextSession);
       setInspectedDefect(null);
@@ -294,11 +305,6 @@ export default function ValidateWorkspace() {
     };
 
     worker.onerror = (err) => {
-      if (analyzingTimerRef.current) {
-        window.clearTimeout(analyzingTimerRef.current);
-        analyzingTimerRef.current = null;
-      }
-      setShowAnalyzingToast(false);
       setIsAnalyzing(false);
       setWorkerError(
         langRef.current === "en"
@@ -308,11 +314,6 @@ export default function ValidateWorkspace() {
     };
 
     worker.onmessageerror = () => {
-      if (analyzingTimerRef.current) {
-        window.clearTimeout(analyzingTimerRef.current);
-        analyzingTimerRef.current = null;
-      }
-      setShowAnalyzingToast(false);
       setIsAnalyzing(false);
       setWorkerError(
         langRef.current === "en"
@@ -345,13 +346,6 @@ export default function ValidateWorkspace() {
 
     setIsAnalyzing(true);
     setWorkerError("");
-    if (analyzingTimerRef.current) {
-      window.clearTimeout(analyzingTimerRef.current);
-    }
-    // Only show analyzing banner if parsing takes > 260ms so fast route switches never flicker
-    analyzingTimerRef.current = window.setTimeout(() => {
-      setShowAnalyzingToast(true);
-    }, 260);
 
     try {
       const buffer = await file.arrayBuffer();
@@ -427,9 +421,16 @@ export default function ValidateWorkspace() {
 
       <div className="relative z-10 mx-auto max-w-7xl space-y-6 px-4 sm:px-8">
         {/* ROW 1 — Synthetic Logistics 3-Tone Dossier Masthead */}
-        <header data-scroll-reveal className="dossier-frame grid grid-cols-1 lg:grid-cols-12">
+        <header
+          data-scroll-reveal
+          data-scroll-stagger
+          className="dossier-frame grid grid-cols-1 lg:grid-cols-12"
+        >
           {/* Left 2-Col Solid Acid-Lime Serial Strip */}
-          <div className="flex flex-row items-center justify-between border-b border-[#0a0a0a] bg-[#c7ff2e] p-5 text-[#0a0a0a] lg:col-span-2 lg:flex-col lg:items-start lg:border-b-0 lg:border-r">
+          <div
+            data-scroll-item
+            className="flex flex-row items-center justify-between border-b border-[#0a0a0a] bg-[#c7ff2e] p-5 text-[#0a0a0a] lg:col-span-2 lg:flex-col lg:items-start lg:border-b-0 lg:border-r"
+          >
             <div>
               <span className="font-mono text-[10px] font-bold uppercase tracking-[0.16em]">
                 {t.validate.sector}
@@ -447,7 +448,10 @@ export default function ValidateWorkspace() {
           </div>
 
           {/* Center 6-Col Obsidian Display Headline */}
-          <div className="flex flex-col justify-between p-6 sm:p-7 lg:col-span-6">
+          <div
+            data-scroll-item
+            className="flex flex-col justify-between p-6 sm:p-7 lg:col-span-6"
+          >
             <div className="flex items-center justify-between font-mono text-[10px] font-bold uppercase tracking-[0.18em] text-[#6f7780]">
               <span>{t.validate.eyebrow}</span>
               <CrosshairMark size={22} className="text-[#c7ff2e]" />
@@ -477,7 +481,10 @@ export default function ValidateWorkspace() {
           </div>
 
           {/* Right 4-Col Crisp Warm Alabaster Manifest Gate */}
-          <div className="flex flex-col justify-between border-t border-[#c9d0d6]/20 bg-[#f7f7f1] p-6 text-[#0a0a0a] lg:col-span-4 lg:border-l lg:border-t-0">
+          <div
+            data-scroll-item
+            className="flex flex-col justify-between border-t border-[#c9d0d6]/20 bg-[#f7f7f1] p-6 text-[#0a0a0a] lg:col-span-4 lg:border-l lg:border-t-0"
+          >
             <div className="flex items-center justify-between font-mono text-[10px] font-bold uppercase tracking-[0.16em]">
               <span>{t.validate.routingActive}</span>
               <CornerArrowMark size={22} className="text-[#0a0a0a]" />
@@ -579,6 +586,11 @@ export default function ValidateWorkspace() {
               triangleCount={session?.triangleCount || 0}
               defects={session?.defects || []}
               metrics={session?.metricsJson || null}
+              activeProfile={
+                session?.profile ||
+                profiles.find((p) => p.code === selectedProfileCode) ||
+                SOFTWARE_PROFILES[0]
+              }
               inspectedDefect={inspectedDefect}
               inspectTick={inspectTick}
               onInspectDefect={(defect) => handleInspectDefect(defect, { scroll: false })}
@@ -608,8 +620,7 @@ export default function ValidateWorkspace() {
         className="pointer-events-none fixed left-1/2 top-20 z-60 w-[min(92vw,35rem)] -translate-x-1/2"
       >
         {(() => {
-          const isShowingAnalyzing = showAnalyzingToast;
-          const isOpen = isShowingAnalyzing || (toastVisible && Boolean(verdictToast));
+          const isOpen = !isAnalyzing && toastVisible && Boolean(verdictToast);
           const st = verdictToast?.status;
 
           const cfg =
@@ -652,12 +663,7 @@ export default function ValidateWorkspace() {
                   : "pointer-events-none -translate-y-2.5 scale-[0.98] opacity-0"
               }`}
             >
-              {isShowingAnalyzing ? (
-                <div className="flex items-center justify-between gap-3 border border-[#c7ff2e]/80 border-l-4 border-l-[#c7ff2e] bg-[#111214]/96 px-4 py-3 font-mono text-xs font-bold text-[#c7ff2e] shadow-[0_18px_45px_rgba(0,0,0,0.82)] backdrop-blur-md">
-                  <span className="truncate">{t.validate.analyzingBanner}</span>
-                  <span className="shrink-0 animate-pulse">●</span>
-                </div>
-              ) : verdictToast ? (
+              {verdictToast ? (
                 <div
                   className={`flex items-center justify-between gap-3 border bg-[#111214]/96 px-4 py-3 font-mono text-xs shadow-[0_18px_45px_rgba(0,0,0,0.82)] backdrop-blur-md transition-colors duration-300 ${cfg.frame}`}
                 >

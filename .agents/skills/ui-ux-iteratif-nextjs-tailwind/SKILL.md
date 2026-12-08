@@ -1,44 +1,45 @@
 ---
 name: ui-ux-iteratif-nextjs-tailwind
-description: Panduan merancang antarmuka Next.js App Router (JavaScript murni .js/.jsx) dan Tailwind CSS yang bebas AI slop, memadukan halaman Landing sinematik berbasis 3D Particle Morphing (Three.js GLSL + GSAP ScrollTrigger + Lenis) dengan workspace validasi aset 3D yang bersih dan bermikro-interaksi halus (Anime.js v4). Aktifkan saat membuat atau merevisi halaman, tata letak, shader landing, animasi scroll, atau komponen UI.
+description: Panduan merancang antarmuka Next.js App Router (100% JavaScript .js/.jsx) dan Tailwind CSS bergaya Synthetic Logistics Industrial Dossier untuk Web User (frontend port 3000) dan Web Admin (admin port 3001) VALMEDLS yang bebas AI slop, mendukung dwibahasa penuh ID | EN, halaman Landing sinematik berbasis Three.js GLSL + GSAP ScrollTrigger + Lenis, serta mikro-interaksi halus dengan Anime.js. Aktifkan saat membuat atau merevisi halaman, tata letak, shader landing, animasi scroll, atau komponen UI.
 ---
 
-# UI/UX Engineering Anti-AI Slop & Interaksi Sinematik (Next.js JS)
+# UI/UX Engineering Anti-AI Slop & Konsistensi Visual VALMEDLS (Next.js JS)
 
-## 1. Aturan Keras Anti-AI Slop (WAJIB DIPATUHI)
+## 1. Aturan Keras Anti-AI Slop, Tema, & Bahasa Kode (WAJIB DIPATUHI)
 
 - **Dilarang keras** menggunakan estetika template AI generik: gradien ungu-biru neon di seluruh kartu, *glassmorphism* berlebihan pada semua kotak, kartu mengambang dengan bayangan tebal seragam, ilustrasi/ikon emoji dekoratif, *badge* bercahaya tidak fungsional, atau tata letak SaaS klise.
-- **Desain PRD Bukan Acuan Baku:** Ilustrasi pada dokumen PRD hanyalah contoh fungsional. Rancang tampilan yang orisinal, berani dalam tipografi, dan fungsional, lalu lakukan iterasi terbuka berdasarkan arahan langsung pengguna.
-- **Bahasa Kode Terkunci:** Seluruh berkas di dalam `frontend/` wajib memakai **JavaScript murni (`.js` / `.jsx`)**. Dilarang membuat berkas `.ts` atau `.tsx`.
+- **Palet & Identitas Visual Terkunci (*Synthetic Logistics Industrial Dossier*):** Pertahankan konsistensi tema VALMEDLS pada `frontend/` maupun `admin/` menggunakan latar gelap `#0A0A0A`, aksen kuning-lime `#C7FF2E`, kontras terang `#F7F7F1`, serta netral teknis `#C9D0D6` dan `#6F7780` bersama logo monogram 3D VALMEDLS. Dilarang mengganti palet warna inti tanpa perintah eksplisit pengguna.
+- **Bahasa Kode Terkunci:** Seluruh berkas di dalam `frontend/` dan `admin/` wajib memakai **100% JavaScript murni (`.js` / `.jsx`)**. Dilarang membuat berkas `.ts` atau `.tsx`.
+- **Dwibahasa Penuh (`ID | EN`):** Setiap elemen teks baru pada Web User (`frontend/`) wajib terdaftar di kamus `frontend/src/lib/i18n/translations.js` (dan terjemahan aturan di `ruleTranslationsEn.js`) dengan penanganan state yang aman dari *SSR/hydration mismatch*.
 
-## 2. Arsitektur Visual Dua Zona (Pilihan 1C)
+## 2. Arsitektur Visual Tiga Zona (2 Aplikasi Terpisah)
 
-### A. Halaman Landing / Beranda (`/`) — Sinematik & Interaktif (Ala Referensi Video)
+### A. Halaman Landing Web User (`/`, port `3000`) — Sinematik & Interaktif
 
-- **Atmosfer & Palet:** Latar hitam pekat (`#050608` / `#090B10`) dengan *starfield* halus, tipografi display kontras tinggi memadukan huruf padat putih dan teks *outline* (*stroke*), navigasi atas ultra-minimalis, serta kisi informasi datar (*flat grid*) dengan garis tipis `1px` tanpa kartu mengambang generik.
+- **Atmosfer & Struktur:** Latar `#0A0A0A` dengan tipografi display kontras tinggi (`#F7F7F1` dan aksen `#C7FF2E`), garis kisi datar `1px`, navigasi atas bersih berisi sakelar bahasa `ID | EN` serta tombol Login/Profil (tanpa tautan Admin).
 - **3D Particle Morphing (Three.js + Custom GLSL Shaders):**
-  - Gunakan `THREE.Points` + `BufferGeometry` + *custom vertex/fragment shader* (`.vert`/`.frag`) berwarna aksen biru elektrik, emas hangat, dan putih bersih.
-  - Sinkronkan progres *scroll* dengan **GSAP `ScrollTrigger` + Lenis** dalam satu loop `gsap.ticker` agar ribuan partikel bermorfosis mulus mengikuti narasi alur validasi aset 3D:
-    1. *Hero*: model 3D mentah tersusun dari partikel bercahaya yang bereaksi terhadap pergerakan kursor (*pointer repulsion* halus).
-    2. *Scroll Seksi 2*: partikel berpencar melintasi ruang 3D lalu menyatu menyorot anomali topologi/skala lintas-software (Blender <-> UE5 / Unity).
-    3. *Scroll Seksi 3*: *kinetic horizontal marquee* tipis melintasi awan partikel di atas *flat grid* 4 kolom cakupan sistem (4 rute, 3 format, 5 domain, 65 aturan *Forward Chaining*).
-    4. *Scroll Penutup*: morfosis menjadi objek 3D bersih siap *engine* bersama tipografi penutup tegas dan tombol masuk ke *Workspace* (`/validate`).
+  - Gunakan `THREE.Points` + `BufferGeometry` + *custom vertex/fragment shader* selaras palet VALMEDLS (`#C7FF2E`, `#F7F7F1`, `#C9D0D6`).
+  - Sinkronkan progres *scroll* dengan **GSAP `ScrollTrigger` + Lenis** dalam satu loop `gsap.ticker` untuk memvisualisasikan narasi alur validasi aset 3D (4 rute bolak-balik, 3 format pertukaran, 5 domain, 65 aturan *Forward Chaining*) menuju tombol aksi ke `/validate`.
 
-### B. Workspace Validasi (`/validate`, `/sessions/[id]`, `/history`, `/admin/rules`) — Teknis & Responsif
+### B. Workspace Web User (`/validate`, `/rules`, `/history`, `/sessions/[id]`, port `3000`) — Teknis & Responsif
 
-- **Tanpa Latar Partikel Berat:** Jangan memasang kanvas partikel 3D latar belakang di belakang *viewport* inspeksi Three.js agar memori GPU/VRAM sepenuhnya tersedia untuk memuat berkas uji `.glb`/`.gltf`, `.fbx`, dan `.obj` hingga 100 MB.
-- **Tema & Keterbacaan:** Pertahankan kesinambungan tema gelap teknis yang datar, garis tepi `1px`, angka metrik & kode aturan (`R-SCL-01`) berhuruf monospasi, serta rasio kontras WCAG AA (lulus `axe Accessibility Linter`).
-- **Micro-Interactions Halus (Anime.js v4 ESM):**
-  - Kursor kustom lingkaran ringan (nonaktif otomatis di perangkat sentuh dan tidak menghalangi interaksi *OrbitControls* di *viewport* 3D).
-  - Transisi panel halus, *stagger* kemunculan kartu cacat & baris *Inference Trace Log*, serta *kinetic typography* (`splitText`) saat status kelayakan akhir (`PASS`, `WARNING`, `FAIL`) ditetapkan.
+- **Tanpa Latar Partikel 3D Berat:** Jangan memasang kanvas partikel 3D latar belakang di belakang *viewport* inspeksi Three.js agar memori GPU/VRAM sepenuhnya tersedia untuk memuat berkas uji `.glb`/`.gltf`, `.fbx`, dan `.obj` hingga 100 MB.
+- **Isolasi Publik:** Bebas total dari rute, komponen, maupun tautan Admin (tidak boleh ada `/admin/rules` di `frontend/`).
+- **Keterbacaan & Struktur:** Pertahankan Panduan 4 Langkah Validasi pada `/validate`, garis tepi `1px`, angka metrik & kode aturan (`R-SCL-01`) berhuruf monospasi, serta rasio kontras WCAG AA (lulus `axe Accessibility Linter`).
 
-## 3. Standar Implementasi Animasi & Pembersihan Memori
+### C. Portal Web Admin Privat (`/`, port `3001`) — Fungsional & Langsung
 
-- **Lenis + GSAP:** Selalu jalankan hanya satu *instance* Lenis (`autoRaf: false`) yang digerakkan `gsap.ticker`, berikan `data-lenis-prevent` pada seluruh area gulir bersarang/modal, panggil `lenis.stop()` saat modal ekspor terbuka, dan bersihkan seluruh *ScrollTrigger* melalui `useGSAP()`.
-- **Anime.js v4:** Selalu pakai impor bernama ESM (`import { animate, stagger, splitText, createScope } from 'animejs'`), oper `targets` sebagai argumen pertama, gunakan `ease` (bukan `easing`), dan hormati `prefers-reduced-motion` di seluruh animasi (baik Anime.js maupun Lenis).
+- Pertahankan keseragaman gaya *Synthetic Logistics Industrial Dossier* VALMEDLS tanpa halaman atau modal login.
+- Fokuskan tata letak pada keterbacaan tabel 65 aturan produksi JSONB, *filter* domain/*tier*/rute, editor validasi JSONB, tombol *Reset Seed*, manajemen 4 profil rute, serta indikator status koneksi backend (`http://localhost:4000/api`).
+
+## 3. Standar Implementasi Animasi, React 19, & Pembersihan Memori
+
+- **Lenis + GSAP:** Selalu jalankan hanya satu *instance* Lenis (`autoRaf: false`) yang digerakkan `gsap.ticker`, berikan `data-lenis-prevent` pada seluruh area gulir bersarang/modal, panggil `lenis.stop()` saat modal terbuka, dan bersihkan seluruh *ScrollTrigger* melalui `useGSAP()`.
+- **Anime.js (ESM):** Gunakan impor bernama ESM sesuai versi paket `animejs` yang terpasang di `package.json` proyek (`^5.0.0`), dan hormati `prefers-reduced-motion` di seluruh animasi (baik Anime.js maupun Lenis).
+- **Kepatuhan ESLint React 19:** Hindari `setState` sinkron langsung di dalam `useEffect` dan pastikan tidak ada galat *hydration* (`npm run lint` wajib `0 error, 0 warning`).
 - **WebGL Cleanup:** Wajib memanggil `.dispose()` pada seluruh geometri, material *shader*, dan *renderer* Three.js saat berpindah rute dari `/` ke `/validate` agar tidak terjadi kebocoran konteks WebGL.
 
-## 4. Protokol Iterasi Wajib
+## 4. Protokol Verifikasi UI
 
-1. Pastikan seluruh komponen modular di `frontend/src/components/` berjalan mulus di `http://localhost:3000` tanpa galat konsol atau peringatan *hydration*.
-2. **Berhenti setelah prototipe awal berjalan** dan minta pengguna meninjau tampilan *Landing* maupun *Workspace* secara langsung agar pengguna dapat meminta revisi desain, kecepatan animasi, atau penambahan elemen hingga benar-benar sesuai keinginan.
+1. Pastikan setiap perubahan pada `frontend/` (`http://localhost:3000`) dan `admin/` (`http://localhost:3001`) lulus `npm run lint` serta `npm run build` tanpa galat konsol atau peringatan *hydration*.
+2. Setelah perubahan utama selesai, sajikan ringkasan elemen yang diperbarui agar pengguna dapat meninjau tampilan secara langsung dan meminta iterasi lanjutan bila diperlukan.

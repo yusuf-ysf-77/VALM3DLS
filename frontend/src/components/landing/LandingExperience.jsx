@@ -13,6 +13,7 @@ import ValmedlsWordmark from "@/components/common/ValmedlsWordmark";
 import { ButtonArrow, RouteArrowText } from "@/components/common/DossierMarks";
 import { SOFTWARE_PROFILES } from "@/mock/mockData";
 import { useLanguage } from "@/lib/i18n/LanguageContext";
+import { getAdaptiveCharRevealConfig } from "@/lib/useWorkspaceAnimations";
 
 gsap.registerPlugin(ScrollTrigger, useGSAP);
 
@@ -26,6 +27,103 @@ const MARQUEE_TOKENS = [
   "BLENDER-STYLE 3D VIEWPORT",
   "AUTO FAST MODE > 500K TRIS",
 ];
+
+function StageTransitionGap({ fromStage, toStage, label }) {
+  return (
+    <div
+      data-stage-gap
+      aria-hidden="true"
+      className="pointer-events-none relative flex h-[48vh] select-none flex-col items-center justify-center overflow-hidden sm:h-[56vh]"
+    >
+      {/* Upper vertical guide rail with continuous falling acid-lime energy beam */}
+      <div className="relative h-20 w-px overflow-hidden bg-[#c9d0d6]/18">
+        <span className="animate-stage-beam absolute inset-x-0 top-0 h-8 bg-linear-to-b from-transparent via-[#c7ff2e] to-transparent" />
+      </div>
+
+      {/* Kinetic Calibration Ring + Sweeping Transition Pill */}
+      <div data-stage-gap-core className="relative my-3 flex flex-col items-center justify-center">
+        {/* Rotating concentric technical reticles behind the pill */}
+        <svg
+          width="112"
+          height="112"
+          viewBox="0 0 112 112"
+          fill="none"
+          className="animate-valmedls-spin pointer-events-none absolute opacity-35"
+          style={{ animationDuration: "14s" }}
+        >
+          <circle
+            cx="56"
+            cy="56"
+            r="50"
+            stroke="#c7ff2e"
+            strokeWidth="1"
+            strokeDasharray="10 14 4 14"
+          />
+          <circle cx="56" cy="6" r="2" fill="#c7ff2e" />
+          <circle cx="56" cy="106" r="2" fill="#c7ff2e" />
+        </svg>
+
+        <svg
+          width="82"
+          height="82"
+          viewBox="0 0 82 82"
+          fill="none"
+          className="animate-valmedls-counter pointer-events-none absolute opacity-30"
+          style={{ animationDuration: "18s" }}
+        >
+          <polygon
+            points="41,4 78,41 41,78 4,41"
+            stroke="#f7f7f1"
+            strokeWidth="1"
+            strokeDasharray="6 6"
+          />
+        </svg>
+
+        {/* Sweeping Telemetry Pill */}
+        <div className="relative overflow-hidden border border-[#c9d0d6]/22 bg-[#0a0a0a]/82 px-4 py-1.5 font-mono text-[10px] font-bold uppercase tracking-[0.2em] text-[#c9d0d6] backdrop-blur-xs">
+          <span className="animate-valmedls-scan pointer-events-none absolute inset-x-0 top-0 h-px w-1/2 bg-[#c7ff2e]" />
+          <div className="relative flex items-center gap-2.5">
+            <span className="h-1.5 w-1.5 animate-pulse bg-[#c7ff2e]" />
+            <span className="text-[#c7ff2e]">{fromStage}</span>
+            <span className="text-[#6f7780]">→</span>
+            <span className="text-[#c7ff2e]">{toStage}</span>
+            <span className="hidden text-[#f7f7f1]/80 sm:inline">{"//"} {label}</span>
+          </div>
+        </div>
+
+        {/* Cascading 3-chevron downward motion cue */}
+        <div className="mt-2.5 flex flex-col items-center -space-y-1 text-[#c7ff2e]">
+          {[0, 180, 360].map((delayMs) => (
+            <svg
+              key={delayMs}
+              width="12"
+              height="8"
+              viewBox="0 0 12 8"
+              fill="none"
+              className="animate-stage-chevron"
+              style={{ animationDelay: `${delayMs}ms` }}
+            >
+              <path
+                d="M1.5 1.5L6 6L10.5 1.5"
+                stroke="currentColor"
+                strokeWidth="1.4"
+                strokeLinecap="square"
+              />
+            </svg>
+          ))}
+        </div>
+      </div>
+
+      {/* Lower vertical guide rail with phase-shifted falling beam */}
+      <div className="relative h-20 w-px overflow-hidden bg-[#c9d0d6]/18">
+        <span
+          className="animate-stage-beam absolute inset-x-0 top-0 h-8 bg-linear-to-b from-transparent via-[#c7ff2e] to-transparent"
+          style={{ animationDelay: "0.75s" }}
+        />
+      </div>
+    </div>
+  );
+}
 
 export default function LandingExperience() {
   const { lang, t } = useLanguage();
@@ -184,14 +282,15 @@ export default function LandingExperience() {
         const sp = splitText(el, { chars: true });
         if (!sp?.chars?.length) return;
         scrollSplitters.push(sp);
-        gsap.set(sp.chars, { opacity: 0, y: 28 });
+        const cfg = getAdaptiveCharRevealConfig(sp.chars.length);
+        gsap.set(sp.chars, { opacity: 0, y: 24 });
 
         const play = () => {
           animate(sp.chars, {
             opacity: [0, 1],
-            translateY: [28, 0],
-            duration: 880,
-            delay: stagger(32),
+            translateY: [24, 0],
+            duration: cfg.split ? cfg.duration : 520,
+            delay: stagger(cfg.split ? cfg.stepMs : 10),
             ease: "outExpo",
           });
         };
@@ -347,6 +446,33 @@ export default function LandingExperience() {
         );
       });
 
+      // Nested inner boxes INSIDE Landing cards appear 1-by-1 right after their parent card enters
+      gsap.utils.toArray("[data-inner-stagger]").forEach((group) => {
+        const items = Array.from(group.querySelectorAll("[data-inner-item]")).filter(
+          (el) => el.closest("[data-inner-stagger]") === group
+        );
+        if (!items.length) return;
+        gsap.fromTo(
+          items,
+          { y: 14, opacity: 0, scale: 0.98 },
+          {
+            y: 0,
+            opacity: 1,
+            scale: 1,
+            duration: 0.65,
+            delay: 0.14,
+            stagger: 0.06,
+            ease: "power3.out",
+            clearProps: "transform",
+            scrollTrigger: {
+              trigger: group,
+              start: "top 92%",
+              once: true,
+            },
+          }
+        );
+      });
+
       gsap.utils.toArray(".count-up-num").forEach((el) => {
         const targetVal = Number(el.getAttribute("data-target") || 0);
         const padZero = el.getAttribute("data-pad") === "true";
@@ -380,6 +506,28 @@ export default function LandingExperience() {
               trigger: bar,
               start: "top 94%",
               once: true,
+            },
+          }
+        );
+      });
+
+      // Scroll-reactive focus pulse on inter-stage kinetic transition corridors
+      gsap.utils.toArray("[data-stage-gap]").forEach((gap) => {
+        const core = gap.querySelector("[data-stage-gap-core]");
+        if (!core) return;
+        gsap.fromTo(
+          core,
+          { opacity: 0.25, scale: 0.86, y: 20 },
+          {
+            opacity: 1,
+            scale: 1,
+            y: 0,
+            ease: "none",
+            scrollTrigger: {
+              trigger: gap,
+              start: "top 88%",
+              end: "center center",
+              scrub: true,
             },
           }
         );
@@ -541,10 +689,12 @@ export default function LandingExperience() {
           </div>
         </section>
 
+        <StageTransitionGap fromStage="01" toStage="02" label={t.landing.stage2Left} />
+
         {/* ================================================================
             STAGE 02 — SYMMETRICAL 2×2 ARCHITECTURAL MATRIX (4 RUTE BOLAK-BALIK)
            ================================================================ */}
-        <section className="flex min-h-screen flex-col justify-between border-b border-(--border-soft) px-4 pb-20 pt-24 sm:px-8">
+        <section className="flex min-h-screen flex-col justify-between border-y border-(--border-soft) px-4 pb-20 pt-24 sm:px-8">
           <div className="arch-reveal-single mx-auto grid w-full max-w-7xl grid-cols-1 gap-2 border-b border-(--border-soft) pb-4 text-center font-mono text-[11px] uppercase tracking-[0.18em] text-(--ink-secondary) sm:grid-cols-3">
             <span className="sm:text-left">{t.landing.stage2Left}</span>
             <span className="font-bold text-[#c7ff2e]">BLENDER ↔ UE5 · BLENDER ↔ UNITY</span>
@@ -606,22 +756,25 @@ export default function LandingExperience() {
                     </h3>
                   </div>
 
-                  <dl className="mt-7 grid grid-cols-2 gap-px border border-[#c9d0d6]/18 bg-[#c9d0d6]/16 font-mono text-xs sm:grid-cols-4">
-                    <div className="bg-[#111214] p-3 text-center">
+                  <dl
+                    data-inner-stagger
+                    className="mt-7 grid grid-cols-2 gap-px border border-[#c9d0d6]/18 bg-[#c9d0d6]/16 font-mono text-xs sm:grid-cols-4"
+                  >
+                    <div data-inner-item className="bg-[#111214] p-3 text-center">
                       <dt className="text-[10px] uppercase text-[#6f7780]">Scale</dt>
                       <dd className="mt-1 font-bold text-[#f7f7f1]">{profile.unitScale}x</dd>
                     </div>
-                    <div className="bg-[#111214] p-3 text-center">
+                    <div data-inner-item className="bg-[#111214] p-3 text-center">
                       <dt className="text-[10px] uppercase text-[#6f7780]">Up Axis</dt>
                       <dd className="mt-1 font-bold text-[#f7f7f1]">{profile.upAxis}</dd>
                     </div>
-                    <div className="bg-[#111214] p-3 text-center">
+                    <div data-inner-item className="bg-[#111214] p-3 text-center">
                       <dt className="text-[10px] uppercase text-[#6f7780]">Hand</dt>
                       <dd className="mt-1 font-bold text-[#f7f7f1]">
                         {profile.handedness === "LEFT_HANDED" ? "Left" : "Right"}
                       </dd>
                     </div>
-                    <div className="bg-[#111214] p-3 text-center">
+                    <div data-inner-item className="bg-[#111214] p-3 text-center">
                       <dt className="text-[10px] uppercase text-[#6f7780]">Normal Y</dt>
                       <dd className="mt-1 font-bold text-[#c7ff2e]">
                         {profile.normalConvention === "DIRECTX" ? "DX (-Y)" : "GL (+Y)"}
@@ -634,10 +787,12 @@ export default function LandingExperience() {
           </div>
         </section>
 
+        <StageTransitionGap fromStage="02" toStage="03" label={t.landing.stage3Left} />
+
         {/* ================================================================
             STAGE 03 — MARQUEE + PERFECTLY SYMMETRICAL 4-COL SCOPE
            ================================================================ */}
-        <section className="flex min-h-screen flex-col justify-between border-b border-(--border-soft) pb-20 pt-24">
+        <section className="flex min-h-screen flex-col justify-between border-y border-(--border-soft) pb-20 pt-24">
           <div className="px-4 sm:px-8">
             <div className="arch-reveal-single mx-auto grid w-full max-w-7xl grid-cols-1 gap-2 border-b border-(--border-soft) pb-4 text-center font-mono text-[11px] uppercase tracking-[0.18em] text-(--ink-secondary) sm:grid-cols-3">
               <span className="sm:text-left">{t.landing.stage3Left}</span>
@@ -722,10 +877,14 @@ export default function LandingExperience() {
                     </p>
                   </div>
 
-                  <div className="mt-7 flex flex-col gap-1.5 border-t border-(--border-soft) pt-4 font-mono text-[10px] uppercase tracking-wider">
+                  <div
+                    data-inner-stagger
+                    className="mt-7 flex flex-col gap-1.5 border-t border-(--border-soft) pt-4 font-mono text-[10px] uppercase tracking-wider"
+                  >
                     {col.tags.map((tag) => (
                       <span
                         key={tag}
+                        data-inner-item
                         className="border border-(--border-soft) bg-(--surface-1) px-2.5 py-1 text-center text-(--ink-secondary)"
                       >
                         {tag}
@@ -750,10 +909,12 @@ export default function LandingExperience() {
           </div>
         </section>
 
+        <StageTransitionGap fromStage="03" toStage="04" label={t.landing.stage4Left} />
+
         {/* ================================================================
             STAGE 04 — SYMMETRICAL ENGINE MATRIX
            ================================================================ */}
-        <section className="flex min-h-screen flex-col justify-between border-b border-(--border-soft) px-4 pb-20 pt-24 sm:px-8">
+        <section className="flex min-h-screen flex-col justify-between border-y border-(--border-soft) px-4 pb-20 pt-24 sm:px-8">
           <div className="arch-reveal-single mx-auto grid w-full max-w-7xl grid-cols-1 gap-2 border-b border-(--border-soft) pb-4 text-center font-mono text-[11px] uppercase tracking-[0.18em] text-(--ink-secondary) sm:grid-cols-3">
             <span className="sm:text-left">{t.landing.stage4Left}</span>
             <span className="font-bold text-[#c7ff2e]">MATCH · RESOLVE · ACT</span>
@@ -782,7 +943,11 @@ export default function LandingExperience() {
                   <div className="flex items-center gap-3 font-mono text-[11px] font-bold uppercase tracking-[0.18em] text-[#0a0a0a]/80">
                     <span>{t.landing.stage4BannerEyebrow}</span>
                   </div>
-                  <h3 className="font-display mt-2 text-3xl font-extrabold uppercase leading-[0.95] tracking-[0.01em] sm:text-4xl">
+                  <h3
+                    key={`s4b-${lang}`}
+                    data-landing-chars
+                    className="font-display mt-2 text-3xl font-extrabold uppercase leading-[0.95] tracking-[0.01em] sm:text-4xl"
+                  >
                     {t.landing.stage4BannerTitle}
                   </h3>
                 </div>
@@ -829,10 +994,12 @@ export default function LandingExperience() {
           </div>
         </section>
 
+        <StageTransitionGap fromStage="04" toStage="05" label={t.landing.stage5Left} />
+
         {/* ================================================================
             STAGE 05 — SYMMETRICAL FINALE & ALIGNED 3-COLUMN FOOTER (ZERO ADMIN LINKS)
            ================================================================ */}
-        <section className="flex min-h-screen flex-col justify-between px-4 pb-10 pt-24 sm:px-8">
+        <section className="flex min-h-screen flex-col justify-between border-t border-(--border-soft) px-4 pb-10 pt-24 sm:px-8">
           <div className="arch-reveal-single mx-auto grid w-full max-w-7xl grid-cols-1 gap-2 border-b border-(--border-soft) pb-4 text-center font-mono text-[11px] uppercase tracking-[0.18em] text-(--ink-secondary) sm:grid-cols-3">
             <span className="sm:text-left">{t.landing.stage5Left}</span>
             <span className="font-bold text-[#c7ff2e]">VALMEDLS {"//"} 3D PRE-VALIDATION</span>
@@ -862,9 +1029,13 @@ export default function LandingExperience() {
               {t.landing.stage5Desc}
             </p>
 
-            <div className="arch-stagger-item mt-10 grid w-full max-w-3xl grid-cols-1 gap-3 text-shadow-none sm:grid-cols-3">
+            <div
+              data-inner-stagger
+              className="arch-stagger-item mt-10 grid w-full max-w-3xl grid-cols-1 gap-3 text-shadow-none sm:grid-cols-3"
+            >
               <Link
                 href="/validate"
+                data-inner-item
                 className="btn-tactile btn-lime w-full px-5 py-4 font-display text-base font-extrabold uppercase tracking-[0.14em] text-shadow-none"
               >
                 <span>{t.landing.ctaEnterWorkspace}</span>
@@ -872,12 +1043,14 @@ export default function LandingExperience() {
               </Link>
               <Link
                 href="/history"
+                data-inner-item
                 className="btn-tactile btn-outline w-full bg-[#0a0a0a]/65 px-5 py-4 font-display text-base font-bold uppercase tracking-[0.14em] backdrop-blur-md text-shadow-none hover:bg-[#c7ff2e]/14"
               >
                 <span>{t.landing.ctaHistory}</span>
               </Link>
               <Link
                 href="/rules"
+                data-inner-item
                 className="btn-tactile btn-outline w-full bg-[#0a0a0a]/65 px-5 py-4 font-display text-base font-bold uppercase tracking-[0.14em] backdrop-blur-md text-shadow-none hover:bg-[#c7ff2e]/14"
               >
                 <span>{t.landing.ctaRules}</span>

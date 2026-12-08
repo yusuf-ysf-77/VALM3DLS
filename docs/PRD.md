@@ -1,4 +1,5 @@
 # Product Requirements Document (PRD)
+
 ## Sistem Validasi Aset 3D Lintas-Software Menggunakan Metode Forward Chaining Berbasis Web
 
 - **Penulis / Pemilik Proyek:** Muhammad Yusuf (NIM 2413080) — Program Studi Sistem Informasi-S1, Fakultas Ilmu Komputer, Universitas Mulia Balikpapan
@@ -11,6 +12,7 @@
 Aplikasi web *full-stack* JavaScript untuk melakukan **pra-validasi teknis deterministik** berkas aset 3D sebelum diimpor lintas perangkat lunak.
 
 ### 1.1 Cakupan Wajib (Terkunci)
+
 1. **4 Rute Perpindahan Bolak-Balik:**
    - `BLENDER_TO_UE5`: Blender -> Unreal Engine 5 (meter -> cm 100x, OpenGL +Y -> DirectX -Y, `+Z up`, *left-handed*)
    - `UE5_TO_BLENDER`: Unreal Engine 5 -> Blender (cm -> meter 0,01x, DirectX -Y -> OpenGL +Y, `+Z up`, *right-handed*)

@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
+import { animate, stagger } from "animejs";
 import {
   INITIAL_RULES,
   RULE_DOMAINS,
@@ -14,20 +15,53 @@ import DossierSelect from "@/components/common/DossierSelect";
 import { ButtonArrow, CornerArrowMark, CrosshairMark, RouteArrowText } from "@/components/common/DossierMarks";
 import { useWorkspaceAnimations } from "@/lib/useWorkspaceAnimations";
 import { useLanguage } from "@/lib/i18n/LanguageContext";
+import { useLoadingPopup, useTrackLoading } from "@/components/common/LoadingPopupProvider";
 
 export default function RulesGuideView() {
   const { lang, t, domainLabels, localizeRule } = useLanguage();
+  const { isTaskActive } = useLoadingPopup();
   const [rules, setRules] = useState(INITIAL_RULES);
   const [profiles, setProfiles] = useState(SOFTWARE_PROFILES);
+  const [loadingCatalog, setLoadingCatalog] = useState(true);
   const [offlineNotice, setOfflineNotice] = useState("");
   const pageRef = useRef(null);
+  const rulesTbodyRef = useRef(null);
+
+  useTrackLoading(
+    "rules-catalog-fetch",
+    loadingCatalog,
+    t.loading.loadingKbTitle,
+    t.loading.loadingKbSub
+  );
 
   const [domainFilter, setDomainFilter] = useState("ALL");
   const [tierFilter, setTierFilter] = useState("ALL");
   const [routeFilter, setRouteFilter] = useState("ALL");
   const [search, setSearch] = useState("");
 
-  useWorkspaceAnimations(pageRef, "rules-guide", lang);
+  const pageReady = !loadingCatalog && !isTaskActive("rules-catalog-fetch");
+  useWorkspaceAnimations(pageRef, "rules-guide", lang, pageReady);
+
+  useEffect(() => {
+    if (!pageReady || typeof window === "undefined") return;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const tbody = rulesTbodyRef.current;
+    if (!tbody) return;
+    const rows = Array.from(tbody.querySelectorAll("tr")).slice(0, 28);
+    if (!rows.length) return;
+    animate(rows, {
+      opacity: [0, 1],
+      translateY: [12, 0],
+      duration: 500,
+      delay: stagger(28, { start: 40 }),
+      ease: "outExpo",
+      onComplete: () => {
+        rows.forEach((r) => {
+          r.style.transform = "";
+        });
+      },
+    });
+  }, [pageReady, domainFilter, tierFilter, routeFilter, search, rules.length]);
 
   useEffect(() => {
     let cancelled = false;
@@ -45,6 +79,8 @@ export default function RulesGuideView() {
       } catch {
         if (cancelled) return;
         setOfflineNotice("offline");
+      } finally {
+        if (!cancelled) setLoadingCatalog(false);
       }
     }
 
@@ -105,8 +141,15 @@ export default function RulesGuideView() {
 
       <div className="relative z-10 mx-auto max-w-7xl space-y-6 px-4 sm:px-8">
         {/* ROW 1 — 3-Tone Industrial Dossier Guide Masthead */}
-        <header data-scroll-reveal className="dossier-frame grid grid-cols-1 lg:grid-cols-12">
-          <div className="flex flex-row items-center justify-between border-b border-[#0a0a0a] bg-[#c7ff2e] p-5 text-[#0a0a0a] lg:col-span-2 lg:flex-col lg:items-start lg:border-b-0 lg:border-r">
+        <header
+          data-scroll-reveal
+          data-scroll-stagger
+          className="dossier-frame grid grid-cols-1 lg:grid-cols-12"
+        >
+          <div
+            data-scroll-item
+            className="flex flex-row items-center justify-between border-b border-[#0a0a0a] bg-[#c7ff2e] p-5 text-[#0a0a0a] lg:col-span-2 lg:flex-col lg:items-start lg:border-b-0 lg:border-r"
+          >
             <div>
               <span className="font-mono text-[10px] font-bold uppercase tracking-[0.16em]">
                 {t.rules.sector}
@@ -123,7 +166,10 @@ export default function RulesGuideView() {
             </div>
           </div>
 
-          <div className="flex flex-col justify-between p-6 sm:p-7 lg:col-span-6">
+          <div
+            data-scroll-item
+            className="flex flex-col justify-between p-6 sm:p-7 lg:col-span-6"
+          >
             <div className="flex items-center justify-between font-mono text-[10px] font-bold uppercase tracking-[0.18em] text-[#6f7780]">
               <span>{t.rules.eyebrow}</span>
               <CrosshairMark size={22} className="text-[#c7ff2e]" />
@@ -148,7 +194,10 @@ export default function RulesGuideView() {
             </p>
           </div>
 
-          <div className="flex flex-col justify-between border-t border-[#c9d0d6]/20 bg-[#f7f7f1] p-6 text-[#0a0a0a] lg:col-span-4 lg:border-l lg:border-t-0">
+          <div
+            data-scroll-item
+            className="flex flex-col justify-between border-t border-[#c9d0d6]/20 bg-[#f7f7f1] p-6 text-[#0a0a0a] lg:col-span-4 lg:border-l lg:border-t-0"
+          >
             <div className="flex items-center justify-between font-mono text-[10px] font-bold uppercase tracking-[0.16em]">
               <span>{t.rules.readOnly}</span>
               <CornerArrowMark size={22} className="text-[#0a0a0a]" />
@@ -200,6 +249,7 @@ export default function RulesGuideView() {
                 {t.rules.sec1Eyebrow}
               </p>
               <h2
+                key={`r1-${lang}`}
                 data-text-chars
                 className="font-display mt-1 text-3xl font-extrabold uppercase tracking-[0.02em] text-[#f7f7f1] sm:text-4xl"
               >
@@ -248,6 +298,7 @@ export default function RulesGuideView() {
                 {t.rules.sec2Eyebrow}
               </p>
               <h2
+                key={`r2-${lang}`}
                 data-text-chars
                 className="font-display mt-1 text-3xl font-extrabold uppercase tracking-[0.02em] text-[#f7f7f1] sm:text-4xl"
               >
@@ -310,14 +361,19 @@ export default function RulesGuideView() {
         </section>
 
         {/* ROW 4 — 4 Bidirectional Routes Matrix & Domain Coverage */}
-        <section data-scroll-reveal className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-          <div className="dossier-frame p-6 lg:col-span-7">
+        <section
+          data-scroll-reveal
+          data-scroll-stagger
+          className="grid grid-cols-1 gap-6 lg:grid-cols-12"
+        >
+          <div data-scroll-item className="dossier-frame p-6 lg:col-span-7">
             <div className="flex items-center justify-between border-b border-[#c9d0d6]/16 pb-3.5">
               <div>
                 <p className="font-mono text-[10px] font-bold uppercase tracking-[0.16em] text-[#c7ff2e]">
                   {t.rules.sec3Eyebrow}
                 </p>
                 <h2
+                  key={`r3-${lang}`}
                   data-text-chars
                   className="font-display mt-1 text-2xl font-extrabold uppercase text-[#f7f7f1]"
                 >
@@ -338,9 +394,9 @@ export default function RulesGuideView() {
                     <th scope="col" className="px-3.5 py-2.5">Normal Map</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-[#c9d0d6]/12">
+                <tbody data-inner-stagger className="divide-y divide-[#c9d0d6]/12">
                   {profiles.map((p) => (
-                    <tr key={p.code} className="hover:bg-[#c7ff2e]/6">
+                    <tr key={p.code} data-inner-item className="hover:bg-[#c7ff2e]/6">
                       <td className="px-3.5 py-3">
                         <span className="font-display block text-base font-bold uppercase text-[#f7f7f1]">
                           <RouteArrowText
@@ -367,13 +423,14 @@ export default function RulesGuideView() {
             </div>
           </div>
 
-          <div className="dossier-frame p-6 lg:col-span-5">
+          <div data-scroll-item className="dossier-frame p-6 lg:col-span-5">
             <div className="flex items-center justify-between border-b border-[#c9d0d6]/16 pb-3.5">
               <div>
                 <p className="font-mono text-[10px] font-bold uppercase tracking-[0.16em] text-[#c7ff2e]">
                   {t.rules.sec4Eyebrow}
                 </p>
                 <h2
+                  key={`r4-${lang}`}
                   data-text-chars
                   className="font-display mt-1 text-2xl font-extrabold uppercase text-[#f7f7f1]"
                 >
@@ -385,11 +442,12 @@ export default function RulesGuideView() {
               </span>
             </div>
 
-            <div className="mt-4 grid grid-cols-2 gap-2.5">
+            <div data-inner-stagger className="mt-4 grid grid-cols-2 gap-2.5">
               {RULE_DOMAINS.map((dom) => (
                 <button
                   key={dom}
                   type="button"
+                  data-inner-item
                   onClick={() => setDomainFilter(domainFilter === dom ? "ALL" : dom)}
                   className={`btn-tactile flex flex-col items-start justify-between border p-3.5 text-left ${
                     domainFilter === dom
@@ -418,10 +476,14 @@ export default function RulesGuideView() {
 
         {/* ROW 5 — Public Read-Only 65 Rules Catalog */}
         <section data-scroll-reveal className="space-y-4">
-          <div className="dossier-frame flex flex-wrap items-center justify-between gap-3 p-4 text-xs">
+          <div
+            data-inner-stagger
+            className="dossier-frame flex flex-wrap items-center justify-between gap-3 p-4 text-xs"
+          >
             <div className="flex flex-wrap items-center gap-2.5 flex-1 min-w-65">
               <input
                 id="guide-rule-search"
+                data-inner-item
                 name="guideRuleSearch"
                 type="search"
                 value={search}
@@ -431,47 +493,56 @@ export default function RulesGuideView() {
                 className="h-9 min-w-50 flex-1 border border-[#c9d0d6]/25 bg-[#17191d]/80 px-3.5 text-xs text-[#f7f7f1] placeholder:text-[#6f7780] focus:border-[#c7ff2e] focus:bg-[#0a0a0a] focus:outline-none"
               />
 
-              <DossierSelect
-                id="guide-domain-filter"
-                value={domainFilter}
-                onChange={setDomainFilter}
-                ariaLabel={t.rules.allDomain}
-                className="w-40"
-                options={[
-                  { value: "ALL", label: t.rules.allDomain },
-                  ...RULE_DOMAINS.map((d) => ({ value: d, label: d })),
-                ]}
-              />
+              <div data-inner-item>
+                <DossierSelect
+                  id="guide-domain-filter"
+                  value={domainFilter}
+                  onChange={setDomainFilter}
+                  ariaLabel={t.rules.allDomain}
+                  className="w-40"
+                  options={[
+                    { value: "ALL", label: t.rules.allDomain },
+                    ...RULE_DOMAINS.map((d) => ({ value: d, label: d })),
+                  ]}
+                />
+              </div>
 
-              <DossierSelect
-                id="guide-tier-filter"
-                value={tierFilter}
-                onChange={setTierFilter}
-                ariaLabel={t.rules.allTier}
-                className="w-53.75"
-                options={[
-                  { value: "ALL", label: t.rules.allTier },
-                  { value: "1", label: lang === "en" ? "Tier 1 (Initial Facts)" : "Tier 1 (Fakta Awal)" },
-                  { value: "2", label: lang === "en" ? "Tier 2 (Chained Risks)" : "Tier 2 (Fakta Antara)" },
-                  { value: "3", label: lang === "en" ? "Tier 3 (Final Verdict)" : "Tier 3 (Keputusan Akhir)" },
-                ]}
-              />
+              <div data-inner-item>
+                <DossierSelect
+                  id="guide-tier-filter"
+                  value={tierFilter}
+                  onChange={setTierFilter}
+                  ariaLabel={t.rules.allTier}
+                  className="w-53.75"
+                  options={[
+                    { value: "ALL", label: t.rules.allTier },
+                    { value: "1", label: lang === "en" ? "Tier 1 (Initial Facts)" : "Tier 1 (Fakta Awal)" },
+                    { value: "2", label: lang === "en" ? "Tier 2 (Chained Risks)" : "Tier 2 (Fakta Antara)" },
+                    { value: "3", label: lang === "en" ? "Tier 3 (Final Verdict)" : "Tier 3 (Keputusan Akhir)" },
+                  ]}
+                />
+              </div>
 
-              <DossierSelect
-                id="guide-route-filter"
-                value={routeFilter}
-                onChange={setRouteFilter}
-                ariaLabel={t.rules.allRoute}
-                className="w-46.25"
-                options={[
-                  { value: "ALL", label: t.rules.allRoute },
-                  { value: "UNIVERSAL", label: "Universal (ALL)" },
-                  ...profiles.map((p) => ({ value: p.code, label: p.code })),
-                ]}
-              />
+              <div data-inner-item>
+                <DossierSelect
+                  id="guide-route-filter"
+                  value={routeFilter}
+                  onChange={setRouteFilter}
+                  ariaLabel={t.rules.allRoute}
+                  className="w-46.25"
+                  options={[
+                    { value: "ALL", label: t.rules.allRoute },
+                    { value: "UNIVERSAL", label: "Universal (ALL)" },
+                    ...profiles.map((p) => ({ value: p.code, label: p.code })),
+                  ]}
+                />
+              </div>
             </div>
 
-            <span className="bg-[#c7ff2e] px-3 py-2 font-mono text-[10px] font-extrabold text-[#0a0a0a]">
+            <span
+              data-inner-item
+              className="bg-[#c7ff2e] px-3 py-2 font-mono text-[10px] font-extrabold text-[#0a0a0a]"
+            >
               {t.rules.showing} {filteredRules.length} / {rules.length} {t.rules.rulesUnit}
             </span>
           </div>
@@ -483,6 +554,7 @@ export default function RulesGuideView() {
                   {t.rules.sec5Eyebrow}
                 </p>
                 <h2
+                  key={`r5-${lang}`}
                   data-text-chars
                   className="font-display text-2xl font-extrabold uppercase text-[#f7f7f1]"
                 >
@@ -510,7 +582,7 @@ export default function RulesGuideView() {
                     <th scope="col" className="px-5 py-3.5">{t.rules.colRec}</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-[#c9d0d6]/12">
+                <tbody ref={rulesTbodyRef} className="divide-y divide-[#c9d0d6]/12">
                   {filteredRules.map(({ raw: rule, loc }) => {
                     const clauses = rule.conditionsJson?.clauses || [];
                     const logic = rule.conditionsJson?.logic || "AND";

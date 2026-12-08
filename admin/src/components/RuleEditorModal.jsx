@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import DossierSelect from "./common/DossierSelect";
 import { ButtonArrow } from "./common/DossierMarks";
+import { useTrackLoading } from "./common/LoadingPopupProvider";
 
 const RULE_DOMAINS = [
   "SYSTEM",
@@ -45,6 +46,13 @@ export default function RuleEditorModal({ rule, profiles = [], onClose, onSave }
   );
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
+
+  useTrackLoading(
+    "admin-rule-save",
+    saving,
+    "Menyimpan Aturan JSONB",
+    "Memvalidasi skema premis & menyimpan perubahan ke PostgreSQL..."
+  );
 
   useEffect(() => {
     const onKey = (e) => {

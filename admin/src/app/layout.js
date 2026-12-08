@@ -1,5 +1,6 @@
 import "./globals.css";
 import SmoothScrollProvider from "@/components/common/SmoothScrollProvider";
+import LoadingPopupProvider from "@/components/common/LoadingPopupProvider";
 import ScrollToTopButton from "@/components/common/ScrollToTopButton";
 
 export const metadata = {
@@ -30,10 +31,12 @@ export default function RootLayout({ children }) {
         suppressHydrationWarning
         className="min-h-full bg-[#0a0a0a] text-[#f7f7f1] selection:bg-[#c7ff2e] selection:text-[#0a0a0a]"
       >
-        <SmoothScrollProvider>
-          <div className="min-h-screen">{children}</div>
-          <ScrollToTopButton />
-        </SmoothScrollProvider>
+        <LoadingPopupProvider>
+          <SmoothScrollProvider>
+            <div className="min-h-screen">{children}</div>
+            <ScrollToTopButton />
+          </SmoothScrollProvider>
+        </LoadingPopupProvider>
       </body>
     </html>
   );

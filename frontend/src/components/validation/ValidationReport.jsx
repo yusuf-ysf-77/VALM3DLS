@@ -13,6 +13,7 @@ import ExportPreviewModal from "./ExportPreviewModal";
 import InferenceTracePanel from "./InferenceTracePanel";
 import { ButtonArrow, CornerArrowMark, CrosshairMark, RouteArrowText } from "@/components/common/DossierMarks";
 import { useLanguage } from "@/lib/i18n/LanguageContext";
+import { useWorkspaceAnimations } from "@/lib/useWorkspaceAnimations";
 
 gsap.registerPlugin(ScrollTrigger);
 
@@ -20,7 +21,11 @@ export function ValidationVerdictTower({ session }) {
   const { lang, t, domainLabels } = useLanguage();
   const [exportModalOpen, setExportModalOpen] = useState(false);
   const verdictRef = useRef(null);
+  const towerRef = useRef(null);
 
+  // Active tower mounts AFTER the page-level entrance already ran (post-upload),
+  // so it drives its own 1-by-1 reveal for telemetry boxes, domain rows & export buttons.
+  useWorkspaceAnimations(towerRef, session?.id || "idle", lang, Boolean(session));
   const verdictMeta = useMemo(
     () => ({
       PASS: {
@@ -143,7 +148,11 @@ export function ValidationVerdictTower({ session }) {
               <span>{t.report.verdictEyebrow}</span>
               <span>FC-65</span>
             </div>
-            <p className="font-display mt-3 text-4xl font-extrabold uppercase leading-[0.92] text-[#f7f7f1]">
+            <p
+              key={`vt-idle-${lang}`}
+              data-text-slow-chars
+              className="font-display mt-3 text-4xl font-extrabold uppercase leading-[0.92] text-[#f7f7f1]"
+            >
               {t.validate.idleVerdictTitle}
             </p>
           </div>
@@ -156,12 +165,19 @@ export function ValidationVerdictTower({ session }) {
             </p>
           </div>
 
-          <div className="divide-y divide-[#c9d0d6]/10 px-5 py-2 font-mono text-[10px]">
+          <div
+            data-inner-stagger
+            className="divide-y divide-[#c9d0d6]/10 px-5 py-2 font-mono text-[10px]"
+          >
             <div className="py-2 font-bold uppercase tracking-[0.14em] text-[#6f7780]">
               {lang === "en" ? "// 05 AUDIT DOMAINS STANDBY" : "// 05 DOMAIN AUDIT SIAGA"}
             </div>
             {standbyDomains.map((dom, i) => (
-              <div key={dom} className="flex items-center justify-between py-2">
+              <div
+                key={dom}
+                data-inner-item
+                className="flex items-center justify-between py-2"
+              >
                 <span className="text-[#c9d0d6]">
                   <span className="mr-2 text-[#6f7780]">0{i + 1}</span>
                   {domainLabels[dom] || dom}
@@ -173,12 +189,15 @@ export function ValidationVerdictTower({ session }) {
             ))}
           </div>
         </div>
-        <div className="grid grid-cols-2 gap-px border-t border-[#c9d0d6]/16 bg-[#c9d0d6]/16 font-mono text-xs">
-          <div className="bg-[#111214] p-4">
+        <div
+          data-inner-stagger
+          className="grid grid-cols-2 gap-px border-t border-[#c9d0d6]/16 bg-[#c9d0d6]/16 font-mono text-xs"
+        >
+          <div data-inner-item className="bg-[#111214] p-4">
             <span className="block text-[9px] uppercase text-[#6f7780]">{t.report.triangles}</span>
             <span className="font-display mt-1 block text-2xl font-extrabold text-[#6f7780]">—</span>
           </div>
-          <div className="bg-[#111214] p-4">
+          <div data-inner-item className="bg-[#111214] p-4">
             <span className="block text-[9px] uppercase text-[#6f7780]">{t.report.critWarn}</span>
             <span className="font-display mt-1 block text-2xl font-extrabold text-[#6f7780]">—</span>
           </div>
@@ -192,7 +211,12 @@ export function ValidationVerdictTower({ session }) {
 
   return (
     <>
-      <aside data-scroll-reveal className="dossier-frame flex h-full flex-col justify-between">
+      <aside
+        ref={towerRef}
+        data-anim-scope
+        data-scroll-reveal
+        className="dossier-frame flex h-full flex-col justify-between"
+      >
         <div>
           {/* High-Contrast Dossier Verdict Header */}
           <div className={`border-b border-[#0a0a0a] p-5 ${verdictStyle.block}`}>
@@ -235,8 +259,8 @@ export function ValidationVerdictTower({ session }) {
           </div>
 
           {/* 2×2 Telemetry Grid */}
-          <div className="grid grid-cols-2 gap-px bg-[#c9d0d6]/16 font-mono">
-            <div className="bg-[#111214]/75 p-3.5 backdrop-blur-sm">
+          <div data-inner-stagger className="grid grid-cols-2 gap-px bg-[#c9d0d6]/16 font-mono">
+            <div data-inner-item className="bg-[#111214]/75 p-3.5 backdrop-blur-sm">
               <span className="block text-[9px] font-bold uppercase tracking-wider text-[#6f7780]">
                 {t.report.triangles}
               </span>
@@ -244,7 +268,7 @@ export function ValidationVerdictTower({ session }) {
                 {session.triangleCount?.toLocaleString(locale)}
               </span>
             </div>
-            <div className="bg-[#111214]/75 p-3.5 backdrop-blur-sm">
+            <div data-inner-item className="bg-[#111214]/75 p-3.5 backdrop-blur-sm">
               <span className="block text-[9px] font-bold uppercase tracking-wider text-[#6f7780]">
                 {t.report.critWarn}
               </span>
@@ -254,7 +278,7 @@ export function ValidationVerdictTower({ session }) {
                 <span className="text-[#fcd34d]">{counts.warning}W</span>
               </span>
             </div>
-            <div className="bg-[#111214]/75 p-3.5 backdrop-blur-sm">
+            <div data-inner-item className="bg-[#111214]/75 p-3.5 backdrop-blur-sm">
               <span className="block text-[9px] font-bold uppercase tracking-wider text-[#6f7780]">
                 {t.report.fcCycles}
               </span>
@@ -262,7 +286,7 @@ export function ValidationVerdictTower({ session }) {
                 {traceLogs.length} STEP
               </span>
             </div>
-            <div className="bg-[#111214]/75 p-3.5 backdrop-blur-sm">
+            <div data-inner-item className="bg-[#111214]/75 p-3.5 backdrop-blur-sm">
               <span className="block text-[9px] font-bold uppercase tracking-wider text-[#6f7780]">
                 {t.report.duration}
               </span>
@@ -315,7 +339,7 @@ export function ValidationVerdictTower({ session }) {
                 />
               </span>
             </div>
-            <div className="divide-y divide-[#c9d0d6]/10">
+            <div data-inner-stagger className="divide-y divide-[#c9d0d6]/10">
               {domainSummary.map((item) => {
                 const badgeClass =
                   item.status === "FAIL"
@@ -332,7 +356,11 @@ export function ValidationVerdictTower({ session }) {
                         ? `${item.info} INFO`
                         : "✓ PASS";
                 return (
-                  <div key={item.dom} className="flex items-center justify-between gap-2 py-2">
+                  <div
+                    key={item.dom}
+                    data-inner-item
+                    className="flex items-center justify-between gap-2 py-2"
+                  >
                     <span className="truncate text-[#c9d0d6]">
                       {domainLabels[item.dom] || item.dom}
                     </span>
@@ -349,9 +377,13 @@ export function ValidationVerdictTower({ session }) {
         </div>
 
         {/* Flush Export Controls */}
-        <div className="grid grid-cols-2 gap-2 border-t border-[#c9d0d6]/16 bg-[#17191d]/75 p-4 backdrop-blur-md">
+        <div
+          data-inner-stagger
+          className="grid grid-cols-2 gap-2 border-t border-[#c9d0d6]/16 bg-[#17191d]/75 p-4 backdrop-blur-md"
+        >
           <button
             type="button"
+            data-inner-item
             onClick={() => exportSessionToJson(session, lang)}
             className="btn-tactile btn-outline px-3 py-2.5 font-display text-sm font-bold uppercase tracking-widest"
           >
@@ -359,6 +391,7 @@ export function ValidationVerdictTower({ session }) {
           </button>
           <button
             type="button"
+            data-inner-item
             onClick={() => setExportModalOpen(true)}
             className="btn-tactile btn-lime px-3 py-2.5 font-display text-sm font-extrabold uppercase tracking-widest"
           >
@@ -386,13 +419,23 @@ export default function ValidationReport({
 }) {
   const { lang, t, domainLabels, localizeDefect } = useLanguage();
   const [activeTab, setActiveTab] = useState("defects");
+  const [tabSwitched, setTabSwitched] = useState(false);
   const [domainFilter, setDomainFilter] = useState("ALL");
   const [severityFilter, setSeverityFilter] = useState("ALL");
   const [exportModalOpen, setExportModalOpen] = useState(false);
 
   const verdictRef = useRef(null);
   const defectListRef = useRef(null);
+  const metricsGridRef = useRef(null);
+  const headRef = useRef(null);
+  const bodyRef = useRef(null);
 
+  // On /validate (hideTopSummary) the report mounts AFTER the page entrance already ran → own its reveal.
+  // On /sessions/[id] the page drives the first reveal; the body takes over only after a tab switch.
+  const ownsHead = hideTopSummary;
+  const ownsBody = hideTopSummary || tabSwitched;
+  useWorkspaceAnimations(headRef, session?.id || "none", lang, true);
+  useWorkspaceAnimations(bodyRef, `${session?.id || "none"}-${activeTab}`, lang, true);
   const verdictMeta = useMemo(
     () => ({
       PASS: {
@@ -500,11 +543,32 @@ export default function ValidationReport({
     animate(cards, {
       opacity: [0, 1],
       translateY: [22, 0],
-      duration: 680,
-      delay: stagger(75),
+      duration: 640,
+      delay: stagger(65),
       ease: "outExpo",
     });
   }, [sessionId, domainFilter, severityFilter, activeTab]);
+
+  useEffect(() => {
+    const grid = metricsGridRef.current;
+    if (!grid || typeof window === "undefined") return;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const cells = grid.querySelectorAll("[data-metric-cell]");
+    if (!cells.length) return;
+    animate(cells, {
+      opacity: [0, 1],
+      translateY: [16, 0],
+      scale: [0.97, 1],
+      duration: 540,
+      delay: stagger(45),
+      ease: "outExpo",
+      onComplete: () => {
+        cells.forEach((c) => {
+          c.style.transform = "";
+        });
+      },
+    });
+  }, [sessionId, activeTab]);
 
   if (!session) return null;
 
@@ -516,9 +580,19 @@ export default function ValidationReport({
 
   return (
     <div className="space-y-5">
+      <div
+        ref={ownsHead ? headRef : undefined}
+        data-anim-scope={ownsHead ? "" : undefined}
+        className="space-y-5"
+      >
       {!hideTopSummary && (
-        <section data-scroll-reveal className="dossier-frame grid grid-cols-1 lg:grid-cols-12">
+        <section
+          data-scroll-reveal
+          data-scroll-stagger
+          className="dossier-frame grid grid-cols-1 lg:grid-cols-12"
+        >
           <div
+            data-scroll-item
             className={`flex flex-col justify-between border-b border-[#0a0a0a] p-6 lg:col-span-4 lg:border-b-0 lg:border-r ${verdictStyle.block}`}
           >
             <div>
@@ -548,7 +622,7 @@ export default function ValidationReport({
             </div>
           </div>
 
-          <div className="flex flex-col justify-between p-6 lg:col-span-8">
+          <div data-scroll-item className="flex flex-col justify-between p-6 lg:col-span-8">
             <div className="flex flex-wrap items-start justify-between gap-4 border-b border-[#c9d0d6]/16 pb-5">
               <div className={`min-w-0 flex-1 border-l-4 pl-4 ${verdictStyle.border}`}>
                 <p className="font-mono text-[10px] font-bold uppercase tracking-[0.18em] text-[#c7ff2e]">
@@ -578,8 +652,11 @@ export default function ValidationReport({
               </div>
             </div>
 
-            <div className="mt-5 grid grid-cols-2 gap-3 font-mono sm:grid-cols-4">
-              <div className="border border-[#c9d0d6]/16 bg-[#17191d] p-3">
+            <div
+              data-inner-stagger
+              className="mt-5 grid grid-cols-2 gap-3 font-mono sm:grid-cols-4"
+            >
+              <div data-inner-item className="border border-[#c9d0d6]/16 bg-[#17191d] p-3">
                 <span className="block text-[9px] font-bold uppercase text-[#6f7780]">
                   {t.report.triangles}
                 </span>
@@ -587,7 +664,7 @@ export default function ValidationReport({
                   {session.triangleCount?.toLocaleString(locale)}
                 </span>
               </div>
-              <div className="border border-[#c9d0d6]/16 bg-[#17191d] p-3">
+              <div data-inner-item className="border border-[#c9d0d6]/16 bg-[#17191d] p-3">
                 <span className="block text-[9px] font-bold uppercase text-[#6f7780]">
                   {t.report.critWarn}
                 </span>
@@ -597,7 +674,7 @@ export default function ValidationReport({
                   <span className="text-[#fcd34d]">{counts.warning}W</span>
                 </span>
               </div>
-              <div className="border border-[#c9d0d6]/16 bg-[#17191d] p-3">
+              <div data-inner-item className="border border-[#c9d0d6]/16 bg-[#17191d] p-3">
                 <span className="block text-[9px] font-bold uppercase text-[#6f7780]">
                   {t.report.fcCycles}
                 </span>
@@ -605,7 +682,7 @@ export default function ValidationReport({
                   {traceLogs.length} STEP
                 </span>
               </div>
-              <div className="border border-[#c9d0d6]/16 bg-[#17191d] p-3">
+              <div data-inner-item className="border border-[#c9d0d6]/16 bg-[#17191d] p-3">
                 <span className="block text-[9px] font-bold uppercase text-[#6f7780]">
                   {t.report.duration}
                 </span>
@@ -624,7 +701,7 @@ export default function ValidationReport({
           data-scroll-reveal
           className="dossier-frame flex flex-wrap items-center justify-between gap-3 px-4 py-3"
         >
-          <div className="flex flex-wrap items-center gap-1.5">
+          <div data-inner-stagger className="flex flex-wrap items-center gap-1.5">
             {[
               { id: "defects", num: "01", label: `${t.report.tabDefects} (${defects.length})` },
               { id: "trace", num: "02", label: `${t.report.tabTrace} (${traceLogs.length})` },
@@ -634,7 +711,11 @@ export default function ValidationReport({
               <button
                 key={tab.id}
                 type="button"
-                onClick={() => setActiveTab(tab.id)}
+                data-inner-item
+                onClick={() => {
+                  if (tab.id !== activeTab) setTabSwitched(true);
+                  setActiveTab(tab.id);
+                }}
                 className={`btn-tactile border px-3.5 py-2 font-display text-sm font-extrabold uppercase tracking-[0.08em] ${
                   activeTab === tab.id
                     ? "border-[#c7ff2e] bg-[#c7ff2e] text-[#0a0a0a]"
@@ -653,7 +734,13 @@ export default function ValidationReport({
           </span>
         </div>
       )}
+      </div>
 
+      <div
+        ref={ownsBody ? bodyRef : undefined}
+        data-anim-scope={ownsBody ? "" : undefined}
+        className="space-y-5"
+      >
       {/* TAB 1: DEFECTS */}
       {showDefects && (
         <section data-scroll-reveal className="dossier-frame p-5 sm:p-6">
@@ -662,7 +749,11 @@ export default function ValidationReport({
               <p className="font-mono text-[10px] font-bold uppercase tracking-[0.18em] text-[#c7ff2e]">
                 {t.report.sectionEyebrow}
               </p>
-              <h2 className="font-display mt-1 text-2xl font-extrabold uppercase tracking-[0.02em] text-[#f7f7f1] sm:text-3xl">
+              <h2
+                key={`rep-h2-${lang}`}
+                data-text-slow-chars
+                className="font-display mt-1 text-2xl font-extrabold uppercase tracking-[0.02em] text-[#f7f7f1] sm:text-3xl"
+              >
                 {t.report.sectionTitle}
               </h2>
             </div>
@@ -845,17 +936,24 @@ export default function ValidationReport({
 
       {/* TAB 3: 5-Domain Metric Snapshot */}
       {showMetrics && (
-        <section className="dossier-frame p-5 sm:p-6">
+        <section data-scroll-reveal className="dossier-frame p-5 sm:p-6">
           <div className="border-b border-[#c9d0d6]/16 pb-3.5">
             <p className="font-mono text-[10px] font-bold uppercase tracking-[0.16em] text-[#c7ff2e]">
               {t.report.metricsEyebrow}
             </p>
-            <h2 className="font-display mt-1 text-2xl font-extrabold uppercase text-[#f7f7f1]">
+            <h2
+              key={`met-h2-${lang}`}
+              data-text-slow-chars
+              className="font-display mt-1 text-2xl font-extrabold uppercase text-[#f7f7f1]"
+            >
               {t.report.metricsTitle}
             </h2>
           </div>
 
-          <dl className="mt-5 grid grid-cols-2 gap-px border border-[#c9d0d6]/18 bg-[#c9d0d6]/16 font-mono text-xs sm:grid-cols-3 lg:grid-cols-5">
+          <dl
+            ref={metricsGridRef}
+            className="mt-5 grid grid-cols-2 gap-px border border-[#c9d0d6]/18 bg-[#c9d0d6]/16 font-mono text-xs sm:grid-cols-3 lg:grid-cols-5"
+          >
             {[
               ["Mesh Count", metrics.mesh_count ?? 0],
               ["Vertex Count", (metrics.vertex_count ?? 0).toLocaleString(locale)],
@@ -874,7 +972,7 @@ export default function ValidationReport({
                 `${metrics.detected_normal_convention || "-"} · ${metrics.is_rigged ? "Rigged" : "Static"}`,
               ],
             ].map(([label, val]) => (
-              <div key={label} className="bg-[#111214] p-4 hover:bg-[#17191d]">
+              <div key={label} data-metric-cell className="bg-[#111214] p-4 hover:bg-[#17191d]">
                 <dt className="text-[9px] font-bold uppercase tracking-wider text-[#6f7780]">
                   {label}
                 </dt>
@@ -886,6 +984,7 @@ export default function ValidationReport({
           </dl>
         </section>
       )}
+      </div>
 
       {!hideTopSummary && (
         <ExportPreviewModal

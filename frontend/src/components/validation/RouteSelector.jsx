@@ -32,13 +32,17 @@ export default function RouteSelector({ profiles, selectedCode, onSelect }) {
       </div>
 
       {/* Crisp 2×2 Dossier Grid */}
-      <div className="grid flex-1 grid-cols-1 gap-px bg-[#c9d0d6]/16 sm:grid-cols-2">
+      <div
+        data-inner-stagger
+        className="grid flex-1 grid-cols-1 gap-px bg-[#c9d0d6]/16 sm:grid-cols-2"
+      >
         {profiles.map((profile, idx) => {
           const active = profile.code === selectedCode;
           return (
             <button
               key={profile.code}
               type="button"
+              data-inner-item
               onClick={() => onSelect(profile.code)}
               aria-pressed={active}
               className={`btn-tactile flex flex-col items-stretch justify-between p-4 text-left ${

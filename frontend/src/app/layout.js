@@ -1,6 +1,8 @@
 import { Suspense } from "react";
 import "./globals.css";
 import SmoothScrollProvider from "@/components/common/SmoothScrollProvider";
+import LoadingPopupProvider from "@/components/common/LoadingPopupProvider";
+import PageResetProvider, { PageResetContainer } from "@/components/common/PageResetProvider";
 import Navbar from "@/components/common/Navbar";
 import ScrollToTopButton from "@/components/common/ScrollToTopButton";
 import { LanguageProvider } from "@/lib/i18n/LanguageContext";
@@ -39,13 +41,17 @@ export default function RootLayout({ children }) {
       >
         <LanguageProvider>
           <AuthProvider>
-            <SmoothScrollProvider>
-              <Suspense fallback={<div className="fixed left-0 right-0 top-0 z-50 h-16" />}>
-                <Navbar />
-              </Suspense>
-              <div className="min-h-screen">{children}</div>
-              <ScrollToTopButton />
-            </SmoothScrollProvider>
+            <LoadingPopupProvider>
+              <SmoothScrollProvider>
+                <PageResetProvider>
+                  <Suspense fallback={<div className="fixed left-0 right-0 top-0 z-50 h-16" />}>
+                    <Navbar />
+                  </Suspense>
+                  <PageResetContainer>{children}</PageResetContainer>
+                  <ScrollToTopButton />
+                </PageResetProvider>
+              </SmoothScrollProvider>
+            </LoadingPopupProvider>
           </AuthProvider>
         </LanguageProvider>
       </body>

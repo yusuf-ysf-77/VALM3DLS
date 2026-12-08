@@ -646,7 +646,7 @@ export default function ParticleMorphCanvas({ scrollProgressRef, scrollContainer
         settleFrames -= 1;
         smoothProgress = desired;
       } else {
-        smoothProgress += (desired - smoothProgress) * (prefersReduced ? 1 : 0.12);
+        smoothProgress += (desired - smoothProgress) * (prefersReduced ? 1 : 0.085);
       }
 
       // Underdamped elastic JELLY harmonic spring physics (gentle overshoot + silky wobble settle!)

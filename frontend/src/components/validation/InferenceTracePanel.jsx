@@ -5,7 +5,7 @@ import { animate, stagger } from "animejs";
 import { useLanguage } from "@/lib/i18n/LanguageContext";
 
 export default function InferenceTracePanel({ traceLogs = [], sessionKey = "" }) {
-  const { t, localizeTraceLog } = useLanguage();
+  const { lang, t, localizeTraceLog } = useLanguage();
   const [tierFilter, setTierFilter] = useState("ALL");
   const tbodyRef = useRef(null);
 
@@ -37,7 +37,7 @@ export default function InferenceTracePanel({ traceLogs = [], sessionKey = "" })
   }, [sessionKey, tierFilter]);
 
   return (
-    <section aria-labelledby="trace-log-heading" className="dossier-frame">
+    <section aria-labelledby="trace-log-heading" data-scroll-reveal className="dossier-frame">
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#c9d0d6]/16 bg-[#17191d]/75 px-5 py-4 backdrop-blur-md sm:px-6">
         <div>
           <div className="flex items-center gap-2.5">
@@ -45,7 +45,9 @@ export default function InferenceTracePanel({ traceLogs = [], sessionKey = "" })
               FC
             </span>
             <h2
+              key={`trace-h2-${lang}`}
               id="trace-log-heading"
+              data-text-slow-chars
               className="font-display text-2xl font-extrabold uppercase tracking-[0.03em] text-[#f7f7f1]"
             >
               {t.report.traceTitle}

@@ -19,6 +19,8 @@ import DossierSelect from "./common/DossierSelect";
 import InteractiveTriangleBackdrop from "./common/InteractiveTriangleBackdrop";
 import { CornerArrowMark, CrosshairMark, RouteArrowText } from "./common/DossierMarks";
 import { useWorkspaceAnimations } from "@/lib/useWorkspaceAnimations";
+import { useLenisControl } from "./common/SmoothScrollProvider";
+import { useLoadingPopup, useTrackLoading } from "./common/LoadingPopupProvider";
 
 const RULE_DOMAINS = [
   "SYSTEM",
@@ -31,12 +33,16 @@ const RULE_DOMAINS = [
 ];
 
 export default function AdminManagementWorkspace() {
+  const { startLenis, scrollTo } = useLenisControl();
+  const { isTaskActive } = useLoadingPopup();
+
   const [rules, setRules] = useState([]);
   const [profiles, setProfiles] = useState([]);
   const [loading, setLoading] = useState(true);
   const [backendStatus, setBackendStatus] = useState("checking"); // checking | online | offline
 
   const [activeTab, setActiveTab] = useState("rules");
+  const [resetTick, setResetTick] = useState(0);
   const [domainFilter, setDomainFilter] = useState("ALL");
   const [tierFilter, setTierFilter] = useState("ALL");
   const [routeFilter, setRouteFilter] = useState("ALL");
@@ -48,6 +54,10 @@ export default function AdminManagementWorkspace() {
   const [toastTone, setToastTone] = useState("ok");
   const [toastVisible, setToastVisible] = useState(false);
   const [busyAction, setBusyAction] = useState(false);
+  const [busyMeta, setBusyMeta] = useState({
+    title: "Memproses Perubahan Admin",
+    subtitle: "Menyinkronkan perubahan ke PostgreSQL...",
+  });
 
   const toastTimerRef = useRef(null);
   const pageRef = useRef(null);
@@ -56,7 +66,23 @@ export default function AdminManagementWorkspace() {
   const profilesGridRef = useRef(null);
 
   const displayRuleTotal = rules.length || 65;
-  useWorkspaceAnimations(pageRef, "admin", String(displayRuleTotal));
+
+  useTrackLoading(
+    "admin-fetch-data",
+    loading,
+    "Memuat Basis Pengetahuan",
+    "Menyinkronkan 65 aturan Forward Chaining & 4 profil rute dari PostgreSQL..."
+  );
+  useTrackLoading("admin-busy-action", busyAction, busyMeta.title, busyMeta.subtitle);
+
+  const pageReady = !loading && !isTaskActive("admin-fetch-data");
+
+  useWorkspaceAnimations(
+    pageRef,
+    `admin-${resetTick}-${activeTab}`,
+    `${displayRuleTotal}-${activeTab}-${resetTick}`,
+    pageReady
+  );
 
   const flashToast = useCallback((msg, tone = "ok") => {
     setToast(msg);
@@ -72,7 +98,18 @@ export default function AdminManagementWorkspace() {
     };
   }, []);
 
+  const scrollToTopImmediate = useCallback(() => {
+    startLenis();
+    scrollTo(0, { immediate: true, force: true });
+    if (typeof window !== "undefined") {
+      window.scrollTo(0, 0);
+      document.documentElement.scrollTop = 0;
+      document.body.scrollTop = 0;
+    }
+  }, [startLenis, scrollTo]);
+
   const refreshData = useCallback(async () => {
+    setLoading(true);
     try {
       const [apiRules, apiProfiles] = await Promise.all([
         fetchRulesApi(),
@@ -91,6 +128,26 @@ export default function AdminManagementWorkspace() {
       setLoading(false);
     }
   }, [flashToast]);
+
+  const handleSelectNavTab = useCallback(
+    (targetTab) => {
+      scrollToTopImmediate();
+      if (targetTab === activeTab) {
+        // Active nav button clicked again: reset filters/modals, scroll to top, replay 1-by-1 animations & refresh data
+        setDomainFilter("ALL");
+        setTierFilter("ALL");
+        setRouteFilter("ALL");
+        setSearch("");
+        setEditorOpen(false);
+        setEditingRule(null);
+        setResetTick((prev) => prev + 1);
+        refreshData();
+        return;
+      }
+      setActiveTab(targetTab);
+    },
+    [activeTab, scrollToTopImmediate, refreshData]
+  );
 
   useEffect(() => {
     let cancelled = false;
@@ -122,6 +179,10 @@ export default function AdminManagementWorkspace() {
   }, [flashToast]);
 
   const handleToggleRule = async (rule) => {
+    setBusyMeta({
+      title: "Memperbarui Status Aturan",
+      subtitle: `Mengubah status aktif ${rule.ruleCode} pada PostgreSQL...`,
+    });
     setBusyAction(true);
     try {
       const updated = await updateRuleApi(rule.id, { isActive: !rule.isActive });
@@ -155,6 +216,10 @@ export default function AdminManagementWorkspace() {
   };
 
   const handleDeleteRule = async (rule) => {
+    setBusyMeta({
+      title: "Menghapus Aturan Produksi",
+      subtitle: `Memproses penghapusan aturan ${rule.ruleCode} di PostgreSQL...`,
+    });
     setBusyAction(true);
     try {
       const res = await deleteRuleApi(rule.id);
@@ -172,6 +237,10 @@ export default function AdminManagementWorkspace() {
   };
 
   const handleResetSeed = async () => {
+    setBusyMeta({
+      title: "Memulihkan 65 Aturan Seed",
+      subtitle: "Menyinkronkan ulang prisma/rules.seed.json ke PostgreSQL...",
+    });
     setBusyAction(true);
     try {
       const res = await resetRulesSeedApi();
@@ -197,6 +266,11 @@ export default function AdminManagementWorkspace() {
     setProfiles((prev) =>
       prev.map((p) => (p.code === profile.code ? { ...p, [field]: value } : p))
     );
+    setBusyMeta({
+      title: "Menyimpan Parameter Rute",
+      subtitle: `Memperbarui konfigurasi ${profile.code} (${field}) di PostgreSQL...`,
+    });
+    setBusyAction(true);
     try {
       const updated = await updateProfileApi(profile.id || profile.code, { [field]: value });
       setProfiles((prev) => prev.map((p) => (p.code === updated.code ? updated : p)));
@@ -204,6 +278,8 @@ export default function AdminManagementWorkspace() {
     } catch (err) {
       flashToast(err?.message || `Gagal memperbarui profil ${profile.code}.`, "error");
       await refreshData();
+    } finally {
+      setBusyAction(false);
     }
   };
 
@@ -257,17 +333,17 @@ export default function AdminManagementWorkspace() {
   }, [rules, domainFilter, tierFilter, routeFilter, search]);
 
   useEffect(() => {
-    if (activeTab !== "rules" || typeof window === "undefined") return;
+    if (activeTab !== "rules" || !pageReady || typeof window === "undefined") return;
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     const tbody = tbodyRef.current;
     if (!tbody) return;
-    const rows = Array.from(tbody.querySelectorAll("tr")).slice(0, 24);
+    const rows = Array.from(tbody.querySelectorAll("tr")).slice(0, 32);
     if (!rows.length) return;
     animate(rows, {
       opacity: [0, 1],
-      translateY: [12, 0],
-      duration: 500,
-      delay: stagger(28),
+      translateY: [14, 0],
+      duration: 560,
+      delay: stagger(34, { start: 60 }),
       ease: "outExpo",
       onComplete: () => {
         rows.forEach((r) => {
@@ -275,10 +351,10 @@ export default function AdminManagementWorkspace() {
         });
       },
     });
-  }, [activeTab, domainFilter, tierFilter, routeFilter, search, rules.length]);
+  }, [activeTab, pageReady, domainFilter, tierFilter, routeFilter, search, rules.length, resetTick]);
 
   useEffect(() => {
-    if (activeTab !== "profiles" || typeof window === "undefined") return;
+    if (activeTab !== "profiles" || !pageReady || typeof window === "undefined") return;
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     const grid = profilesGridRef.current;
     if (!grid) return;
@@ -286,9 +362,10 @@ export default function AdminManagementWorkspace() {
     if (!cards.length) return;
     animate(cards, {
       opacity: [0, 1],
-      translateY: [20, 0],
-      duration: 640,
-      delay: stagger(80),
+      translateY: [24, 0],
+      scale: [0.975, 1],
+      duration: 680,
+      delay: stagger(95, { start: 60 }),
       ease: "outExpo",
       onComplete: () => {
         cards.forEach((c) => {
@@ -296,13 +373,29 @@ export default function AdminManagementWorkspace() {
         });
       },
     });
-  }, [activeTab, profiles.length]);
+    const innerFields = Array.from(grid.querySelectorAll("[data-profile-field]"));
+    if (innerFields.length) {
+      animate(innerFields, {
+        opacity: [0, 1],
+        translateY: [12, 0],
+        duration: 520,
+        delay: stagger(32, { start: 180 }),
+        ease: "outExpo",
+        onComplete: () => {
+          innerFields.forEach((f) => {
+            f.style.transform = "";
+          });
+        },
+      });
+    }
+  }, [activeTab, pageReady, profiles.length, resetTick]);
 
   return (
     <>
       <AdminNavbar
         activeTab={activeTab}
-        onSelectTab={setActiveTab}
+        onSelectTab={handleSelectNavTab}
+        onBrandReset={() => handleSelectNavTab(activeTab)}
         onOpenManagement={() => {
           setActiveTab("rules");
           workspaceRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
@@ -311,13 +404,24 @@ export default function AdminManagementWorkspace() {
         rulesCount={rules.length}
       />
 
-      <main ref={pageRef} className="relative min-h-screen pb-20 pt-28 text-[#f7f7f1] md:pt-24">
+      <main
+        key={resetTick}
+        ref={pageRef}
+        className="relative min-h-screen pb-20 pt-28 text-[#f7f7f1] md:pt-24"
+      >
         <InteractiveTriangleBackdrop />
 
         <div className="relative z-10 mx-auto max-w-7xl space-y-6 px-4 sm:px-8">
-          {/* ROW 1 — 3-Tone Industrial Dossier Admin Masthead */}
-          <section data-scroll-reveal className="dossier-frame grid grid-cols-1 lg:grid-cols-12">
-            <div className="flex flex-row items-center justify-between border-b border-[#0a0a0a] bg-[#c7ff2e] p-5 text-[#0a0a0a] lg:col-span-2 lg:flex-col lg:items-start lg:border-b-0 lg:border-r">
+          {/* ROW 1 — 3-Tone Industrial Dossier Admin Masthead (1-by-1 column & counter stagger) */}
+          <section
+            data-scroll-reveal
+            data-scroll-stagger
+            className="dossier-frame grid grid-cols-1 lg:grid-cols-12"
+          >
+            <div
+              data-scroll-item
+              className="flex flex-row items-center justify-between border-b border-[#0a0a0a] bg-[#c7ff2e] p-5 text-[#0a0a0a] lg:col-span-2 lg:flex-col lg:items-start lg:border-b-0 lg:border-r"
+            >
               <div>
                 <span className="font-mono text-[10px] font-bold uppercase tracking-[0.16em]">
                   ADMIN // PORT 3001
@@ -334,7 +438,10 @@ export default function AdminManagementWorkspace() {
               </div>
             </div>
 
-            <div className="flex flex-col justify-between p-6 sm:p-7 lg:col-span-6">
+            <div
+              data-scroll-item
+              className="flex flex-col justify-between p-6 sm:p-7 lg:col-span-6"
+            >
               <div className="flex items-center justify-between font-mono text-[10px] font-bold uppercase tracking-[0.18em] text-[#6f7780]">
                 <span>VALMEDLS KNOWLEDGE BASE {"//"} KONSOL ADMIN TERPISAH</span>
                 <CrosshairMark size={22} className="text-[#c7ff2e]" />
@@ -342,7 +449,7 @@ export default function AdminManagementWorkspace() {
 
               <div className="my-4">
                 <h1
-                  key={displayRuleTotal}
+                  key={`${displayRuleTotal}-${resetTick}`}
                   data-text-slow-chars
                   className="font-display text-5xl font-extrabold uppercase leading-[0.88] tracking-[-0.01em] text-[#f7f7f1] sm:text-6xl"
                 >
@@ -365,32 +472,38 @@ export default function AdminManagementWorkspace() {
               </div>
             </div>
 
-            <div className="flex flex-col justify-between border-t border-[#c9d0d6]/20 bg-[#f7f7f1] p-6 text-[#0a0a0a] lg:col-span-4 lg:border-l lg:border-t-0">
+            <div
+              data-scroll-item
+              className="flex flex-col justify-between border-t border-[#c9d0d6]/20 bg-[#f7f7f1] p-6 text-[#0a0a0a] lg:col-span-4 lg:border-l lg:border-t-0"
+            >
               <div className="flex items-center justify-between font-mono text-[10px] font-bold uppercase tracking-[0.16em]">
                 <span>DISTRIBUSI TIER {"//"} JSONB</span>
                 <CornerArrowMark size={22} className="text-[#0a0a0a]" />
               </div>
 
-              <div className="my-3 grid grid-cols-4 gap-2 border-y border-[#0a0a0a]/15 py-3 font-mono">
-                <div>
+              <div
+                data-inner-stagger
+                className="my-3 grid grid-cols-4 gap-2 border-y border-[#0a0a0a]/15 py-3 font-mono"
+              >
+                <div data-inner-item>
                   <span className="font-display block text-3xl font-extrabold leading-none">
                     {summary.active}
                   </span>
                   <span className="mt-1 block text-[9px] font-bold uppercase text-[#6f7780]">Aktif</span>
                 </div>
-                <div className="border-l border-[#0a0a0a]/15 pl-2">
+                <div data-inner-item className="border-l border-[#0a0a0a]/15 pl-2">
                   <span className="font-display block text-3xl font-extrabold leading-none">
                     {summary.t1}
                   </span>
                   <span className="mt-1 block text-[9px] font-bold uppercase text-[#6f7780]">Tier 1</span>
                 </div>
-                <div className="border-l border-[#0a0a0a]/15 pl-2">
+                <div data-inner-item className="border-l border-[#0a0a0a]/15 pl-2">
                   <span className="font-display block text-3xl font-extrabold leading-none">
                     {String(summary.t2).padStart(2, "0")}
                   </span>
                   <span className="mt-1 block text-[9px] font-bold uppercase text-[#6f7780]">Tier 2</span>
                 </div>
-                <div className="border-l border-[#0a0a0a]/15 pl-2">
+                <div data-inner-item className="border-l border-[#0a0a0a]/15 pl-2">
                   <span className="font-display block text-3xl font-extrabold leading-none">
                     {String(summary.t3).padStart(2, "0")}
                   </span>
@@ -400,16 +513,17 @@ export default function AdminManagementWorkspace() {
 
               <div className="space-y-3">
                 <div className="flex h-2 w-full overflow-hidden border border-[#0a0a0a]/30 bg-white">
-                  <div className="h-full bg-[#0a0a0a]" style={{ width: `${summary.t1Pct}%` }} />
-                  <div className="h-full bg-[#ef4444]" style={{ width: `${summary.t2Pct}%` }} />
-                  <div className="h-full bg-[#2563eb]" style={{ width: `${summary.t3Pct}%` }} />
+                  <div data-bar-reveal className="h-full bg-[#0a0a0a]" style={{ width: `${summary.t1Pct}%` }} />
+                  <div data-bar-reveal className="h-full bg-[#ef4444]" style={{ width: `${summary.t2Pct}%` }} />
+                  <div data-bar-reveal className="h-full bg-[#2563eb]" style={{ width: `${summary.t3Pct}%` }} />
                 </div>
 
                 <DossierBarcode className="h-9 w-full" color="#0a0a0a" />
 
-                <div className="grid grid-cols-2 gap-2">
+                <div data-inner-stagger className="grid grid-cols-2 gap-2">
                   <button
                     type="button"
+                    data-inner-item
                     disabled={busyAction}
                     onClick={handleResetSeed}
                     className="btn-tactile border border-[#0a0a0a] bg-transparent px-3 py-2 font-display text-sm font-bold uppercase tracking-[0.06em] text-[#0a0a0a] hover:bg-[#c7ff2e] disabled:opacity-50"
@@ -418,6 +532,7 @@ export default function AdminManagementWorkspace() {
                   </button>
                   <button
                     type="button"
+                    data-inner-item
                     disabled={busyAction}
                     onClick={() => {
                       setActiveTab("rules");
@@ -478,7 +593,11 @@ export default function AdminManagementWorkspace() {
                 {activeTab === "rules" ? "01" : "02"}
               </span>
               <div>
-                <h2 className="font-display text-lg font-extrabold uppercase tracking-[0.06em] text-[#f7f7f1]">
+                <h2
+                  key={`${activeTab}-${rules.length}-${profiles.length}-${resetTick}`}
+                  data-text-slow-chars
+                  className="font-display text-xl font-extrabold uppercase tracking-[0.04em] text-[#f7f7f1] sm:text-2xl"
+                >
                   {activeTab === "rules"
                     ? `Katalog Basis Aturan Forward Chaining (${rules.length})`
                     : `Konfigurasi 4 Profil Rute Bolak-Balik (${profiles.length})`}
@@ -494,9 +613,14 @@ export default function AdminManagementWorkspace() {
 
           {activeTab === "rules" ? (
             <div className="space-y-5">
-              <section className="dossier-frame flex flex-wrap items-center gap-2.5 p-4 text-xs">
+              <section
+                data-scroll-reveal
+                data-scroll-stagger
+                className="dossier-frame flex flex-wrap items-center gap-2.5 p-4 text-xs"
+              >
                 <input
                   id="admin-rule-search"
+                  data-scroll-item
                   type="search"
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
@@ -505,51 +629,60 @@ export default function AdminManagementWorkspace() {
                   className="h-9 min-w-50 flex-1 border border-[#c9d0d6]/25 bg-[#17191d] px-3.5 text-xs text-[#f7f7f1] placeholder:text-[#6f7780] focus:border-[#c7ff2e] focus:bg-[#0a0a0a] focus:outline-none"
                 />
 
-                <DossierSelect
-                  id="admin-domain-filter"
-                  value={domainFilter}
-                  onChange={setDomainFilter}
-                  ariaLabel="Filter domain aturan"
-                  className="w-40"
-                  options={[
-                    { value: "ALL", label: "Semua Domain" },
-                    ...RULE_DOMAINS.map((d) => ({ value: d, label: d })),
-                  ]}
-                />
+                <div data-scroll-item>
+                  <DossierSelect
+                    id="admin-domain-filter"
+                    value={domainFilter}
+                    onChange={setDomainFilter}
+                    ariaLabel="Filter domain aturan"
+                    className="w-40"
+                    options={[
+                      { value: "ALL", label: "Semua Domain" },
+                      ...RULE_DOMAINS.map((d) => ({ value: d, label: d })),
+                    ]}
+                  />
+                </div>
 
-                <DossierSelect
-                  id="admin-tier-filter"
-                  value={tierFilter}
-                  onChange={setTierFilter}
-                  ariaLabel="Filter tier aturan"
-                  className="w-35"
-                  options={[
-                    { value: "ALL", label: "Semua Tier" },
-                    { value: "1", label: "Tier 1" },
-                    { value: "2", label: "Tier 2" },
-                    { value: "3", label: "Tier 3" },
-                  ]}
-                />
+                <div data-scroll-item>
+                  <DossierSelect
+                    id="admin-tier-filter"
+                    value={tierFilter}
+                    onChange={setTierFilter}
+                    ariaLabel="Filter tier aturan"
+                    className="w-35"
+                    options={[
+                      { value: "ALL", label: "Semua Tier" },
+                      { value: "1", label: "Tier 1" },
+                      { value: "2", label: "Tier 2" },
+                      { value: "3", label: "Tier 3" },
+                    ]}
+                  />
+                </div>
 
-                <DossierSelect
-                  id="admin-route-filter"
-                  value={routeFilter}
-                  onChange={setRouteFilter}
-                  ariaLabel="Filter rute aturan"
-                  className="w-48"
-                  options={[
-                    { value: "ALL", label: "Semua Rute" },
-                    { value: "UNIVERSAL", label: "Universal (ALL)" },
-                    ...profiles.map((p) => ({ value: p.code, label: p.code })),
-                  ]}
-                />
+                <div data-scroll-item>
+                  <DossierSelect
+                    id="admin-route-filter"
+                    value={routeFilter}
+                    onChange={setRouteFilter}
+                    ariaLabel="Filter rute aturan"
+                    className="w-48"
+                    options={[
+                      { value: "ALL", label: "Semua Rute" },
+                      { value: "UNIVERSAL", label: "Universal (ALL)" },
+                      ...profiles.map((p) => ({ value: p.code, label: p.code })),
+                    ]}
+                  />
+                </div>
 
-                <span className="bg-[#c7ff2e] px-3 py-2 font-mono text-[10px] font-bold text-[#0a0a0a]">
+                <span
+                  data-scroll-item
+                  className="bg-[#c7ff2e] px-3 py-2 font-mono text-[10px] font-bold text-[#0a0a0a]"
+                >
                   {filteredRules.length} ATURAN
                 </span>
               </section>
 
-              <section className="dossier-frame border-b-4 border-b-[#c7ff2e]">
+              <section data-scroll-reveal className="dossier-frame border-b-4 border-b-[#c7ff2e]">
                 <div className="overflow-x-auto">
                   <table className="w-full min-w-205 border-collapse text-left text-xs">
                     <thead className="border-b border-[#c9d0d6]/20 bg-[#0a0a0a] font-mono text-[10px] uppercase tracking-wider text-[#c7ff2e]">
@@ -698,7 +831,11 @@ export default function AdminManagementWorkspace() {
                   </div>
 
                   <div className="grid grid-cols-2 gap-4 p-5 font-mono text-xs">
-                    <label htmlFor={`profile-scale-${profile.code}`} className="block">
+                    <label
+                      htmlFor={`profile-scale-${profile.code}`}
+                      data-profile-field
+                      className="block"
+                    >
                       <span className="text-[10px] font-bold uppercase text-[#6f7780]">
                         Unit Scale
                       </span>
@@ -714,7 +851,7 @@ export default function AdminManagementWorkspace() {
                       />
                     </label>
 
-                    <div>
+                    <div data-profile-field>
                       <span className="text-[10px] font-bold uppercase text-[#6f7780]">Up Axis</span>
                       <DossierSelect
                         value={profile.upAxis}
@@ -729,7 +866,7 @@ export default function AdminManagementWorkspace() {
                       />
                     </div>
 
-                    <div>
+                    <div data-profile-field>
                       <span className="text-[10px] font-bold uppercase text-[#6f7780]">
                         Handedness
                       </span>
@@ -746,7 +883,7 @@ export default function AdminManagementWorkspace() {
                       />
                     </div>
 
-                    <div>
+                    <div data-profile-field>
                       <span className="text-[10px] font-bold uppercase text-[#6f7780]">
                         Normal Convention
                       </span>

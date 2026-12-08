@@ -85,15 +85,15 @@ export const PARTICLE_VERTEX_SHADER = /* glsl */ `
     float scatterAmt = 0.0;
     float motionMul = mix(1.0, 0.0, uReducedMotion);
 
-    // Seamless Cosmic Nebula Shatter & Re-assembly:
+    // Seamless Cosmic Nebula Shatter & Re-assembly (extended stage plateau so sculptures stay locked on each stage):
     if (f < 0.5) {
-      float outNorm = clamp((f - 0.08) / 0.4, 0.0, 1.0);
+      float outNorm = clamp((f - 0.14) / 0.36, 0.0, 1.0);
       scatterAmt = easeInCubic(outNorm);
       vec3 swirledNebula = rotY(aNebulaPos, scatterAmt * 1.35 * motionMul);
       pos = mix(pA, swirledNebula, scatterAmt);
       col = mix(cA, cB, scatterAmt * 0.45);
     } else {
-      float inNorm = clamp((f - 0.52) / 0.4, 0.0, 1.0);
+      float inNorm = clamp((f - 0.50) / 0.36, 0.0, 1.0);
       float gather = easeOutCubic(inNorm);
       scatterAmt = 1.0 - gather;
       vec3 swirledNebula = rotY(aNebulaPos, -scatterAmt * 1.35 * motionMul);

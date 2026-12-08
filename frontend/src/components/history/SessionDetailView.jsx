@@ -11,9 +11,11 @@ import InteractiveTriangleBackdrop from "@/components/common/InteractiveTriangle
 import { useWorkspaceAnimations } from "@/lib/useWorkspaceAnimations";
 import { useAuth } from "@/lib/authContext";
 import { useLanguage } from "@/lib/i18n/LanguageContext";
+import { useLoadingPopup, useTrackLoading } from "@/components/common/LoadingPopupProvider";
 
 export default function SessionDetailView() {
   const { lang, t } = useLanguage();
+  const { isTaskActive } = useLoadingPopup();
   const { isAuthenticated, accessToken, openAuthModal, logout } = useAuth();
   const params = useParams();
   const id = Array.isArray(params?.id) ? params.id[0] : params?.id;
@@ -25,6 +27,13 @@ export default function SessionDetailView() {
 
   const requestKey = isAuthenticated && accessToken && id ? `${accessToken}:${id}` : null;
   const loading = Boolean(requestKey && loadedKey !== requestKey);
+
+  useTrackLoading(
+    "session-detail-fetch",
+    loading,
+    t.loading.loadingDetailTitle,
+    t.loading.loadingDetailSub
+  );
 
   useEffect(() => {
     let cancelled = false;
@@ -63,10 +72,13 @@ export default function SessionDetailView() {
     };
   }, [requestKey, id, logout, lang]);
 
+  const pageReady = !loading && !isTaskActive("session-detail-fetch");
+
   useWorkspaceAnimations(
     pageRef,
     !isAuthenticated ? "locked" : session?.id || (loading ? "loading" : "missing"),
-    lang
+    lang,
+    pageReady
   );
 
   if (!isAuthenticated) {
@@ -79,7 +91,11 @@ export default function SessionDetailView() {
               <p className="font-mono text-[10px] font-bold uppercase tracking-[0.18em]">
                 {t.history.lockedEyebrow}
               </p>
-              <h1 className="font-display mt-1 text-3xl font-extrabold uppercase">
+              <h1
+                key={`sd-locked-${lang}`}
+                data-text-slow-chars
+                className="font-display mt-1 text-3xl font-extrabold uppercase"
+              >
                 {t.history.lockedTitle}
               </h1>
             </div>
@@ -132,7 +148,11 @@ export default function SessionDetailView() {
               <p className="font-mono text-[10px] font-bold uppercase tracking-[0.18em]">
                 {t.history.detailNotFoundEyebrow}
               </p>
-              <h1 className="font-display mt-1 break-all text-3xl font-extrabold uppercase">
+              <h1
+                key={`sd-404-${lang}`}
+                data-text-slow-chars
+                className="font-display mt-1 break-all text-3xl font-extrabold uppercase"
+              >
                 {t.history.detailNotFoundTitle} ({id})
               </h1>
             </div>
@@ -170,8 +190,15 @@ export default function SessionDetailView() {
     <main ref={pageRef} className="relative min-h-screen pb-20 pt-24 text-[#f7f7f1]">
       <InteractiveTriangleBackdrop />
       <div className="relative z-10 mx-auto max-w-7xl space-y-6 px-4 sm:px-8">
-        <header data-scroll-reveal className="dossier-frame grid grid-cols-1 lg:grid-cols-12">
-          <div className="flex flex-col justify-between p-6 sm:p-7 lg:col-span-8">
+        <header
+          data-scroll-reveal
+          data-scroll-stagger
+          className="dossier-frame grid grid-cols-1 lg:grid-cols-12"
+        >
+          <div
+            data-scroll-item
+            className="flex flex-col justify-between p-6 sm:p-7 lg:col-span-8"
+          >
             <div className="flex flex-wrap items-center gap-2 font-mono text-[11px] text-[#6f7780]">
               <Link
                 href="/history"
@@ -201,7 +228,10 @@ export default function SessionDetailView() {
             </div>
           </div>
 
-          <div className="flex flex-col justify-between border-t border-[#0a0a0a] bg-[#c7ff2e] p-6 text-[#0a0a0a] lg:col-span-4 lg:border-l lg:border-t-0">
+          <div
+            data-scroll-item
+            className="flex flex-col justify-between border-t border-[#0a0a0a] bg-[#c7ff2e] p-6 text-[#0a0a0a] lg:col-span-4 lg:border-l lg:border-t-0"
+          >
             <div className="flex items-center justify-between font-mono text-[10px] font-bold uppercase tracking-[0.16em]">
               <span>{lang === "en" ? "AUDIT DETAIL // FC-65" : "DETAIL LAPORAN // FC-65"}</span>
               <CornerArrowMark size={22} className="text-[#0a0a0a]" />

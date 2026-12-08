@@ -176,3 +176,50 @@ table td {
   background: linear-gradient(180deg, #d7ff62 0%, #c7ff2e 55%, #9de000 100%);
   border: 2px solid #0a0a0a;
 }
+
+@keyframes valmedls-reticle-spin {
+  0% {
+    transform: rotate(0deg);
+  }
+  100% {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes valmedls-reticle-counter {
+  0% {
+    transform: rotate(360deg);
+  }
+  100% {
+    transform: rotate(0deg);
+  }
+}
+
+@keyframes valmedls-scan-sweep {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(260%);
+  }
+}
+
+.animate-valmedls-spin {
+  animation: valmedls-reticle-spin 2.4s linear infinite;
+}
+
+.animate-valmedls-counter {
+  animation: valmedls-reticle-counter 3.2s linear infinite;
+}
+
+.animate-valmedls-scan {
+  animation: valmedls-scan-sweep 1.35s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-valmedls-spin,
+  .animate-valmedls-counter,
+  .animate-valmedls-scan {
+    animation: none !important;
+  }
+}
