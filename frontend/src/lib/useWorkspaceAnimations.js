@@ -3,12 +3,11 @@
 import { useEffect } from "react";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
-import { animate, splitText, stagger } from "animejs";
 
 gsap.registerPlugin(ScrollTrigger);
 
 /**
- * Adaptive timing for 1-by-1 character reveal on large display titles:
+ * Adaptive timing for 1-by-1 character reveal on large display titles (Home / Landing page ONLY):
  * - Short bold titles (<= 20 chars): deliberate cinematic pace
  * - Medium titles (21–36 chars): brisk readable cadence
  * - Longer large titles (37–78 chars): accelerated so total reveal finishes smoothly (~0.75–0.95s)
@@ -35,7 +34,7 @@ export function getAdaptiveCharRevealConfig(charCount) {
 /**
  * Collects elements matching `selector` that are OWNED by `root`.
  * Elements living inside a nested `[data-anim-scope]` sub-root (driven by its own hook instance)
- * are skipped so parent + child hooks never double-animate or double-split the same node.
+ * are skipped so parent + child hooks never double-animate the same node.
  */
 function queryOwned(root, selector) {
   return Array.from(root.querySelectorAll(selector)).filter((el) => {
@@ -45,22 +44,21 @@ function queryOwned(root, selector) {
 }
 
 /**
- * Shared 1-by-1 Entrance Choreography Hook (Web User):
- * - Waits cleanly behind the Loading Popup whenever `isReady === false`; plays immediately when `isReady === true`.
+ * Shared 1-by-1 Box Entrance Choreography Hook (Non-Home Pages):
+ * - Zero char-by-char text splitting on non-Home pages.
+ * - [data-text-reveal]: smooth unified fade-up entrance for display titles & lead copy (whole text at once, never 1-by-1).
+ * - Waits behind the Loading Popup whenever `isReady === false`; plays immediately when `isReady === true`.
  * - [data-scroll-reveal]: outer dossier frames & sections 1-by-1
- * - [data-scroll-stagger] > [data-scroll-item]: primary cards/panels 1-by-1 (scope-safe)
- * - [data-inner-stagger] > [data-inner-item]: nested boxes INSIDE cards/frames 1-by-1
+ * - [data-scroll-stagger] > [data-scroll-item]: separated cards/panels 1-by-1 (never used on flush compartments)
+ * - [data-inner-stagger] > [data-inner-item]: separated or borderless nested rows/boxes INSIDE cards/frames 1-by-1
  * - [data-bar-reveal]: left-to-right progress/distribution bar sweep
- * - [data-text-slow-chars] & [data-text-chars]: adaptive-speed 1-by-1 character reveal for BIG titles ONLY
- * - [data-text-words]: smooth unified reveal for secondary lead copy (never char-split)
  */
 export function useWorkspaceAnimations(
   containerRef,
   depsKey = "default",
-  langKey = "",
+  _langKey = "",
   isReady = true
 ) {
-  // Effect 1: Outer frames, card grids, nested inner boxes, bars & word blocks
   useEffect(() => {
     const root = containerRef?.current;
     if (!root || typeof window === "undefined") return undefined;
@@ -69,7 +67,7 @@ export function useWorkspaceAnimations(
     if (!isReady) {
       const pendingEls = queryOwned(
         root,
-        "[data-scroll-reveal], [data-text-words], [data-scroll-item], [data-inner-item]"
+        "[data-scroll-reveal], [data-text-reveal], [data-scroll-item], [data-inner-item]"
       );
       if (pendingEls.length) {
         gsap.set(pendingEls, { opacity: 0 });
@@ -120,19 +118,19 @@ export function useWorkspaceAnimations(
       }
     });
 
-    // 2. Unified word/lead copy reveal (no char split on small/long text)
-    const wordEls = queryOwned(root, "[data-text-words]");
-    wordEls.forEach((el) => {
+    // 2. Unified text entrance (whole title/copy appears together — never char-by-char)
+    const textEls = queryOwned(root, "[data-text-reveal]");
+    textEls.forEach((el) => {
       const rect = el.getBoundingClientRect();
-      if (rect.top < window.innerHeight * 0.92) {
+      if (rect.top < window.innerHeight * 0.93) {
         gsap.fromTo(
           el,
-          { opacity: 0, y: 16 },
+          { opacity: 0, y: 18 },
           {
             opacity: 1,
             y: 0,
-            duration: 0.78,
-            delay: 0.12,
+            duration: 0.72,
+            delay: 0.14,
             ease: "power3.out",
             clearProps: "transform",
           }
@@ -142,12 +140,13 @@ export function useWorkspaceAnimations(
         const tween = gsap.to(el, {
           opacity: 1,
           y: 0,
-          duration: 0.82,
+          duration: 0.76,
+          delay: 0.08,
           ease: "power3.out",
           clearProps: "transform",
           scrollTrigger: {
             trigger: el,
-            start: "top 90%",
+            start: "top 91%",
             once: true,
           },
         });
@@ -155,7 +154,7 @@ export function useWorkspaceAnimations(
       }
     });
 
-    // 3. Primary card/panel stagger groups 1-by-1 (scope-safe so nested staggers never collide)
+    // 3. Separated primary card/panel stagger groups 1-by-1 (scope-safe)
     const groups = queryOwned(root, "[data-scroll-stagger]");
     groups.forEach((group, groupIdx) => {
       const items = Array.from(group.querySelectorAll("[data-scroll-item]")).filter(
@@ -199,7 +198,7 @@ export function useWorkspaceAnimations(
       }
     });
 
-    // 4. Nested inner boxes INSIDE cards/frames 1-by-1
+    // 3. Separated nested inner boxes INSIDE cards/frames 1-by-1
     const innerGroups = queryOwned(root, "[data-inner-stagger]");
     innerGroups.forEach((group) => {
       const items = Array.from(group.querySelectorAll("[data-inner-item]")).filter(
@@ -244,7 +243,7 @@ export function useWorkspaceAnimations(
       }
     });
 
-    // 5. Telemetry / distribution bars
+    // 4. Telemetry / distribution bars
     const bars = queryOwned(root, "[data-bar-reveal]");
     bars.forEach((bar) => {
       const rect = bar.getBoundingClientRect();
@@ -285,98 +284,4 @@ export function useWorkspaceAnimations(
       triggers.forEach((t) => t.kill());
     };
   }, [containerRef, depsKey, isReady]);
-
-  // Effect 2: Adaptive-speed 1-by-1 character reveal for BIG headings ONLY ([data-text-slow-chars], [data-text-chars])
-  useEffect(() => {
-    const root = containerRef?.current;
-    if (!root || typeof window === "undefined") return undefined;
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return undefined;
-
-    const charEls = queryOwned(root, "[data-text-slow-chars], [data-text-chars]");
-    if (!isReady) {
-      if (charEls.length) {
-        gsap.set(charEls, { opacity: 0 });
-      }
-      return undefined;
-    }
-
-    if (charEls.length) {
-      gsap.set(charEls, { opacity: 1 });
-    }
-
-    const triggers = [];
-    const splitters = [];
-
-    charEls.forEach((el) => {
-      const textLen = (el.textContent || "").trim().length;
-      const cfg = getAdaptiveCharRevealConfig(textLen);
-
-      if (!cfg.split) {
-        const rect = el.getBoundingClientRect();
-        if (rect.top < window.innerHeight * 0.92) {
-          gsap.fromTo(
-            el,
-            { opacity: 0, y: 18 },
-            { opacity: 1, y: 0, duration: 0.65, ease: "power3.out", clearProps: "transform" }
-          );
-        } else {
-          gsap.set(el, { opacity: 0, y: 20 });
-          const tw = gsap.to(el, {
-            opacity: 1,
-            y: 0,
-            duration: 0.7,
-            ease: "power3.out",
-            clearProps: "transform",
-            scrollTrigger: { trigger: el, start: "top 91%", once: true },
-          });
-          if (tw.scrollTrigger) triggers.push(tw.scrollTrigger);
-        }
-        return;
-      }
-
-      try {
-        const sp = splitText(el, { chars: true });
-        if (!sp?.chars?.length) return;
-        splitters.push(sp);
-        const liveCfg = getAdaptiveCharRevealConfig(sp.chars.length);
-        gsap.set(sp.chars, { opacity: 0, y: 22 });
-
-        const runChars = () => {
-          animate(sp.chars, {
-            opacity: [0, 1],
-            translateY: [22, 0],
-            duration: liveCfg.duration,
-            delay: stagger(liveCfg.stepMs, { start: liveCfg.startDelay }),
-            ease: "outExpo",
-          });
-        };
-
-        const rect = el.getBoundingClientRect();
-        if (rect.top < window.innerHeight * 0.92) {
-          runChars();
-        } else {
-          const st = ScrollTrigger.create({
-            trigger: el,
-            start: "top 91%",
-            once: true,
-            onEnter: runChars,
-          });
-          triggers.push(st);
-        }
-      } catch {
-        // Safe fallback
-      }
-    });
-
-    return () => {
-      triggers.forEach((t) => t.kill());
-      splitters.forEach((s) => {
-        try {
-          s?.revert?.();
-        } catch {
-          // Ignore cleanup mismatch
-        }
-      });
-    };
-  }, [containerRef, depsKey, langKey, isReady]);
 }

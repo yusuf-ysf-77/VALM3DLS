@@ -1,6 +1,6 @@
 {
   "css.lint.unknownAtRules": "ignore",
-  "eslint.workingDirectories": ["frontend", "admin"],
+  "eslint.workingDirectories": ["frontend"],
   "tailwindCSS.experimental.configFile": "frontend/src/app/globals.css",
   "prisma.pinToPrisma6": true
 }

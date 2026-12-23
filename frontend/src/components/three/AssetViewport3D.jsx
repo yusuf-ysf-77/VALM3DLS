@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Image from "next/image";
 import * as THREE from "three";
+import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { FBXLoader } from "three/examples/jsm/loaders/FBXLoader.js";
@@ -89,7 +90,7 @@ export default function AssetViewport3D({
 }) {
   const { lang, t, localizeDefect } = useLanguage();
   const { authModalOpen } = useAuth();
-  const { stopLenis, startLenis } = useLenisControl();
+  const { startLenis, scrollTo } = useLenisControl();
   const locale = lang === "en" ? "en-US" : "id-ID";
   const isFastModeLocked = triangleCount > FAST_MODE_TRIANGLE_THRESHOLD;
 
@@ -130,7 +131,6 @@ export default function AssetViewport3D({
 
   const [isNativeFullscreen, setIsNativeFullscreen] = useState(false);
   const [isCssFullscreen, setIsCssFullscreen] = useState(false);
-  const isFullscreen = isNativeFullscreen || isCssFullscreen;
 
   const [showFloorGrid, setShowFloorGrid] = useState(true);
   const [wireOverlay, setWireOverlay] = useState(false);
@@ -138,6 +138,8 @@ export default function AssetViewport3D({
   const [showSkeleton, setShowSkeleton] = useState(false);
 
   const [selectedMeshUuid, setSelectedMeshUuid] = useState(null);
+  const [selectedMaterialUuid, setSelectedMaterialUuid] = useState(null);
+  const [selectedBoneUuid, setSelectedBoneUuid] = useState(null);
   const [hiddenMeshUuids, setHiddenMeshUuids] = useState({});
   const [soloMeshUuid, setSoloMeshUuid] = useState(null);
 
@@ -295,6 +297,7 @@ export default function AssetViewport3D({
   }
 
   const previewEnabled = Boolean(file) && !isFastModeLocked && userPreviewToggle;
+  const isFullscreen = previewEnabled && (isNativeFullscreen || isCssFullscreen);
   const overlays = useMemo(
     () =>
       isFastModeLocked
@@ -314,6 +317,12 @@ export default function AssetViewport3D({
 
   const sectionRef = useRef(null);
   const mountRef = useRef(null);
+  const savedScrollYRef = useRef(null);
+  const wasFullscreenRef = useRef(false);
+  const isFullscreenRef = useRef(false);
+  const fsOpIdRef = useRef(0);
+  const fsGuardTimerRef = useRef(null);
+  const camHistoryRef = useRef([]);
   const gizmoSvgRef = useRef(null);
   const gizmoItemsRef = useRef({
     px: null,
@@ -360,6 +369,7 @@ export default function AssetViewport3D({
     lights: null,
     modelGroup: null,
     meshByUuid: new Map(),
+    boneByUuid: new Map(),
     originalMaterials: new Map(),
     originalMatProps: new Map(),
     envRT: null,
@@ -385,74 +395,289 @@ export default function AssetViewport3D({
     inspectionTargets: null,
     defaultCamPos: new THREE.Vector3(3.4, 2.5, 4.0),
     defaultTarget: new THREE.Vector3(0, 0.9, 0),
+    defaultOrthoHalfH: 2.0,
     modelDist: 4.8,
     modelMaxDim: 2.0,
     camAnim: null,
+    syncCanvasSize: null,
     rafId: null,
   });
 
-  // Track native Fullscreen API changes and Lenis scroll lock for CSS fallback fullscreen
   useEffect(() => {
-    const onFsChange = () => {
-      const el = document.fullscreenElement;
-      const active = Boolean(el && sectionRef.current && el === sectionRef.current);
-      setIsNativeFullscreen(active);
-    };
-    document.addEventListener("fullscreenchange", onFsChange);
-    return () => document.removeEventListener("fullscreenchange", onFsChange);
+    isFullscreenRef.current = isFullscreen;
+  }, [isFullscreen]);
+
+  const scheduleHistoryGuardCleanup = useCallback(() => {
+    if (typeof window === "undefined") return;
+    if (fsGuardTimerRef.current) {
+      window.clearTimeout(fsGuardTimerRef.current);
+      fsGuardTimerRef.current = null;
+    }
+    if (!window.history.state?.__valmedlsViewportFs) return;
+    fsGuardTimerRef.current = window.setTimeout(() => {
+      fsGuardTimerRef.current = null;
+      if (!isFullscreenRef.current && window.history.state?.__valmedlsViewportFs) {
+        window.history.back();
+      }
+    }, 180);
   }, []);
 
-  useEffect(() => {
-    if (!isCssFullscreen) return undefined;
-    stopLenis();
-    const onEsc = (e) => {
-      if (e.key === "Escape") setIsCssFullscreen(false);
-    };
-    window.addEventListener("keydown", onEsc);
-    return () => {
-      window.removeEventListener("keydown", onEsc);
-      startLenis();
-    };
-  }, [isCssFullscreen, stopLenis, startLenis]);
+  const exitFullscreenSafe = useCallback(
+    async ({ fromPopstate = false } = {}) => {
+      fsOpIdRef.current += 1;
+      setIsCssFullscreen(false);
+      setIsNativeFullscreen(false);
 
-  // Exit fullscreen if Fast Mode activates or 3D is toggled off
+      if (typeof document !== "undefined") {
+        const fsEl = document.fullscreenElement || document.webkitFullscreenElement;
+        if (fsEl) {
+          try {
+            await (document.exitFullscreen || document.webkitExitFullscreen)?.call(document);
+          } catch {
+            // Safe fallback — React state is already reset above
+          }
+        }
+      }
+
+      if (!fromPopstate) {
+        scheduleHistoryGuardCleanup();
+      } else if (fsGuardTimerRef.current) {
+        window.clearTimeout(fsGuardTimerRef.current);
+        fsGuardTimerRef.current = null;
+      }
+    },
+    [scheduleHistoryGuardCleanup]
+  );
+
+  // Track native Fullscreen API changes + Browser Back/Undo (`popstate`) so the box ALWAYS exits fullscreen cleanly
   useEffect(() => {
-    if (!previewEnabled && isNativeFullscreen && document.fullscreenElement) {
-      document.exitFullscreen?.().catch(() => {});
+    const onFsChange = () => {
+      const el = document.fullscreenElement || document.webkitFullscreenElement;
+      const active = Boolean(el && sectionRef.current && el === sectionRef.current);
+      setIsNativeFullscreen(active);
+      if (!active) {
+        setIsCssFullscreen(false);
+        scheduleHistoryGuardCleanup();
+      }
+    };
+    const onFsError = () => {
+      fsOpIdRef.current += 1;
+      setIsNativeFullscreen(false);
+      setIsCssFullscreen(false);
+      scheduleHistoryGuardCleanup();
+    };
+    const onPopState = () => {
+      // Browser Back / Forward ("undo"): ALWAYS exit fullscreen immediately & cancel any pending enter
+      exitFullscreenSafe({ fromPopstate: true });
+    };
+
+    document.addEventListener("fullscreenchange", onFsChange);
+    document.addEventListener("webkitfullscreenchange", onFsChange);
+    document.addEventListener("fullscreenerror", onFsError);
+    window.addEventListener("popstate", onPopState);
+    return () => {
+      document.removeEventListener("fullscreenchange", onFsChange);
+      document.removeEventListener("webkitfullscreenchange", onFsChange);
+      document.removeEventListener("fullscreenerror", onFsError);
+      window.removeEventListener("popstate", onPopState);
+    };
+  }, [exitFullscreenSafe, scheduleHistoryGuardCleanup]);
+
+  // Unified Fullscreen lifecycle (both Native & CSS):
+  // - Never globally stops Lenis (uses `data-lenis-prevent` on the fullscreen section instead so page scroll can NEVER freeze)
+  // - Preserves pre-fullscreen scrollY and restores scroll + Three.js canvas size cleanly on exit (ESC / button / Ctrl+Z / Back)
+  useEffect(() => {
+    if (typeof window === "undefined") return undefined;
+
+    if (isFullscreen) {
+      if (!wasFullscreenRef.current) {
+        if (savedScrollYRef.current === null) {
+          savedScrollYRef.current = window.scrollY;
+        }
+        wasFullscreenRef.current = true;
+      }
+
+      const onEsc = (e) => {
+        if (e.key === "Escape" && isCssFullscreen) {
+          exitFullscreenSafe();
+        }
+      };
+      window.addEventListener("keydown", onEsc);
+
+      const syncNow = () => sceneStateRef.current.syncCanvasSize?.();
+      const raf1 = window.requestAnimationFrame(syncNow);
+      const t1 = window.setTimeout(syncNow, 120);
+      const t2 = window.setTimeout(syncNow, 260);
+
+      return () => {
+        window.removeEventListener("keydown", onEsc);
+        window.cancelAnimationFrame(raf1);
+        window.clearTimeout(t1);
+        window.clearTimeout(t2);
+      };
     }
-  }, [previewEnabled, isNativeFullscreen]);
+
+    if (wasFullscreenRef.current) {
+      wasFullscreenRef.current = false;
+      const restoreY = savedScrollYRef.current;
+      savedScrollYRef.current = null;
+
+      startLenis();
+
+      const restoreScrollAndCanvas = () => {
+        startLenis();
+        let targetY = typeof restoreY === "number" && restoreY > 0 ? restoreY : null;
+        if (targetY === null && sectionRef.current) {
+          const rect = sectionRef.current.getBoundingClientRect();
+          targetY = Math.max(0, Math.round(rect.top + window.scrollY - 96));
+        }
+        if (typeof targetY === "number") {
+          window.scrollTo(0, targetY);
+          scrollTo(targetY, { immediate: true, force: true });
+        }
+        sceneStateRef.current.syncCanvasSize?.();
+        ScrollTrigger.update();
+      };
+
+      const raf1 = window.requestAnimationFrame(() => {
+        restoreScrollAndCanvas();
+      });
+      const t1 = window.setTimeout(restoreScrollAndCanvas, 140);
+      const t2 = window.setTimeout(() => {
+        startLenis();
+        sceneStateRef.current.syncCanvasSize?.();
+        ScrollTrigger.update();
+      }, 320);
+
+      return () => {
+        window.cancelAnimationFrame(raf1);
+        window.clearTimeout(t1);
+        window.clearTimeout(t2);
+      };
+    }
+
+    return undefined;
+  }, [isFullscreen, isCssFullscreen, exitFullscreenSafe, startLenis, scrollTo]);
+
+  // Safety cleanup on unmount (e.g. if user navigates away while in Fullscreen)
+  useEffect(() => {
+    const el = sectionRef.current;
+    return () => {
+      if (fsGuardTimerRef.current) {
+        window.clearTimeout(fsGuardTimerRef.current);
+        fsGuardTimerRef.current = null;
+      }
+      if (wasFullscreenRef.current) {
+        wasFullscreenRef.current = false;
+        startLenis();
+      }
+      if (
+        typeof document !== "undefined" &&
+        el &&
+        (document.fullscreenElement === el || document.webkitFullscreenElement === el)
+      ) {
+        (document.exitFullscreen || document.webkitExitFullscreen)?.call(document)?.catch?.(() => {});
+      }
+    };
+  }, [startLenis]);
+
+  // Exit native fullscreen if Fast Mode activates or 3D is toggled off
+  useEffect(() => {
+    if (!previewEnabled && typeof document !== "undefined") {
+      const fsEl = document.fullscreenElement || document.webkitFullscreenElement;
+      if (fsEl && fsEl === sectionRef.current) {
+        (document.exitFullscreen || document.webkitExitFullscreen)?.call(document)?.catch?.(() => {});
+      }
+    }
+  }, [previewEnabled]);
 
   const toggleFullscreen = useCallback(async () => {
     const el = sectionRef.current;
-    if (!el) return;
-    if (isCssFullscreen) {
-      setIsCssFullscreen(false);
+    if (!el || typeof window === "undefined") return;
+
+    if (
+      isFullscreenRef.current ||
+      isCssFullscreen ||
+      document.fullscreenElement ||
+      document.webkitFullscreenElement
+    ) {
+      await exitFullscreenSafe();
       return;
     }
-    if (document.fullscreenElement) {
+
+    if (fsGuardTimerRef.current) {
+      window.clearTimeout(fsGuardTimerRef.current);
+      fsGuardTimerRef.current = null;
+    }
+
+    savedScrollYRef.current = window.scrollY;
+    const opId = ++fsOpIdRef.current;
+
+    // Push a single reusable history sentinel so Browser Back ("undo") exits fullscreen right here
+    if (!window.history.state?.__valmedlsViewportFs) {
       try {
-        await document.exitFullscreen();
+        window.history.pushState({ ...(window.history.state || {}), __valmedlsViewportFs: true }, "");
       } catch {
-        setIsNativeFullscreen(false);
+        // Ignore restricted history environments
       }
-      return;
     }
-    if (typeof el.requestFullscreen === "function") {
+
+    const reqFs = el.requestFullscreen || el.webkitRequestFullscreen;
+    if (typeof reqFs === "function") {
       try {
-        await el.requestFullscreen();
+        await reqFs.call(el);
+        // If an undo/exit happened while requestFullscreen was still in flight, immediately exit!
+        if (opId !== fsOpIdRef.current) {
+          const fsEl = document.fullscreenElement || document.webkitFullscreenElement;
+          if (fsEl) {
+            await (document.exitFullscreen || document.webkitExitFullscreen)?.call(document)?.catch?.(() => {});
+          }
+          setIsNativeFullscreen(false);
+          setIsCssFullscreen(false);
+        }
         return;
       } catch {
-        // Fall through to clean CSS fullscreen fallback
+        // Never trap desktop users in a stuck giant CSS fullscreen box on rapid-toggle rejection
+        setIsNativeFullscreen(false);
+        setIsCssFullscreen(false);
+        scheduleHistoryGuardCleanup();
+        return;
       }
     }
-    setIsCssFullscreen(true);
-  }, [isCssFullscreen]);
 
-  const startCameraFlyTo = useCallback((nextPos, nextTarget, focusRadius = null) => {
+    // CSS fullscreen fallback ONLY for browsers without native Fullscreen API (e.g. iOS Safari)
+    if (opId === fsOpIdRef.current) {
+      setIsCssFullscreen(true);
+    }
+  }, [isCssFullscreen, exitFullscreenSafe, scheduleHistoryGuardCleanup]);
+
+  const pushCameraHistory = useCallback(() => {
     const st = sceneStateRef.current;
     if (!st.camera || !st.controls) return;
-    let endOrthoZoom = null;
-    if (st.camera.isOrthographicCamera && focusRadius && focusRadius > 0) {
+    const pos = st.camAnim ? st.camAnim.endPos.clone() : st.camera.position.clone();
+    const target = st.camAnim ? st.camAnim.endTarget.clone() : st.controls.target.clone();
+    const zoom = st.camera.isOrthographicCamera
+      ? st.camAnim?.endZoom ?? st.camera.zoom
+      : 1;
+    const stack = camHistoryRef.current;
+    const last = stack[stack.length - 1];
+    if (
+      last &&
+      last.pos.distanceToSquared(pos) < 1e-6 &&
+      last.target.distanceToSquared(target) < 1e-6 &&
+      Math.abs(last.zoom - zoom) < 1e-4
+    ) {
+      return;
+    }
+    stack.push({ pos, target, zoom });
+    if (stack.length > 24) stack.shift();
+  }, []);
+
+  const startCameraFlyTo = useCallback((nextPos, nextTarget, focusRadius = null, explicitOrthoZoom = null) => {
+    const st = sceneStateRef.current;
+    if (!st.camera || !st.controls) return;
+    let endOrthoZoom = explicitOrthoZoom;
+    if (endOrthoZoom === null && st.camera.isOrthographicCamera && focusRadius && focusRadius > 0) {
       const baseHalfH = Math.max((st.camera.top - st.camera.bottom) * 0.5, 0.001);
       endOrthoZoom = Math.min(20, Math.max(0.15, baseHalfH / (focusRadius * 1.45)));
     }
@@ -464,14 +689,31 @@ export default function AssetViewport3D({
       startZoom: st.camera.isOrthographicCamera ? st.camera.zoom : 1,
       endZoom: endOrthoZoom,
       startTime: performance.now(),
-      duration: 460,
+      duration: 420,
     };
   }, []);
+
+  const undoCameraOrFullscreen = useCallback(() => {
+    if (isFullscreen) {
+      exitFullscreenSafe();
+      return;
+    }
+    const st = sceneStateRef.current;
+    if (!st.camera || !st.controls) return;
+    const prev = camHistoryRef.current.pop();
+    if (prev) {
+      startCameraFlyTo(prev.pos, prev.target, null, prev.zoom);
+      return;
+    }
+    // Fallback cleanly to default view if history stack is empty
+    startCameraFlyTo(st.defaultCamPos.clone(), st.defaultTarget.clone(), null, 1);
+  }, [isFullscreen, exitFullscreenSafe, startCameraFlyTo]);
 
   const snapCameraView = useCallback(
     (presetId) => {
       const st = sceneStateRef.current;
       if (!st.camera || !st.controls) return;
+      pushCameraHistory();
       const target = st.defaultTarget.clone();
       const d = Math.max(st.modelDist || 4.8, 0.6);
       const isOrtho = cameraModeRef.current === "ortho";
@@ -503,9 +745,14 @@ export default function AssetViewport3D({
       }
 
       setViewLabel(nextLabel);
-      startCameraFlyTo(nextPos, target, Math.max(st.modelMaxDim * 0.62, 0.4));
+      startCameraFlyTo(
+        nextPos,
+        target,
+        presetId === "iso" ? null : Math.max(st.modelMaxDim * 0.62, 0.4),
+        presetId === "iso" ? 1 : null
+      );
     },
-    [startCameraFlyTo]
+    [pushCameraHistory, startCameraFlyTo]
   );
 
   const resetCamera = useCallback(() => {
@@ -522,6 +769,7 @@ export default function AssetViewport3D({
       resetCamera();
       return;
     }
+    pushCameraHistory();
     const meshNode = st.meshByUuid.get(uuid);
     meshNode.updateMatrixWorld(true);
     const box = new THREE.Box3().setFromObject(meshNode);
@@ -542,26 +790,34 @@ export default function AssetViewport3D({
     viewDir.normalize();
     const nextPos = center.clone().addScaledVector(viewDir, desiredDist);
     startCameraFlyTo(nextPos, center, radius);
-  }, [resetCamera, startCameraFlyTo]);
+  }, [pushCameraHistory, resetCamera, startCameraFlyTo]);
 
   const zoomCamera = useCallback(
     (factor) => {
       const st = sceneStateRef.current;
       if (!st.camera || !st.controls) return;
+      pushCameraHistory();
       if (st.camera.isOrthographicCamera) {
-        st.camera.zoom = Math.min(24, Math.max(0.12, st.camera.zoom / factor));
-        st.camera.updateProjectionMatrix();
+        const curZoom = st.camAnim?.endZoom ?? st.camera.zoom;
+        const nextZoom = Math.min(40, Math.max(0.08, curZoom / factor));
+        const basePos = st.camAnim ? st.camAnim.endPos.clone() : st.camera.position.clone();
+        const baseTarget = st.camAnim ? st.camAnim.endTarget.clone() : st.controls.target.clone();
+        startCameraFlyTo(basePos, baseTarget, null, nextZoom);
         return;
       }
-      const target = st.controls.target.clone();
-      const offset = st.camera.position.clone().sub(target);
-      const minLen = Math.max(st.controls.minDistance || 0.2, 0.15);
-      const maxLen = Math.min(st.controls.maxDistance || 300, 300);
+      const target = st.camAnim ? st.camAnim.endTarget.clone() : st.controls.target.clone();
+      const basePos = st.camAnim ? st.camAnim.endPos.clone() : st.camera.position.clone();
+      const offset = basePos.sub(target);
+      if (offset.lengthSq() < 1e-8) {
+        offset.set(0.68, 0.44, 0.76).normalize().multiplyScalar(Math.max(st.modelDist || 4.8, 1));
+      }
+      const minLen = Math.max(st.controls.minDistance || 0.01, 0.001);
+      const maxLen = Math.max(st.controls.maxDistance || 300, (st.modelDist || 5) * 10);
       const nextLen = Math.min(maxLen, Math.max(minLen, offset.length() * factor));
       offset.setLength(nextLen);
       startCameraFlyTo(target.clone().add(offset), target);
     },
-    [startCameraFlyTo]
+    [pushCameraHistory, startCameraFlyTo]
   );
 
   const toggleCameraMode = useCallback(() => {
@@ -600,7 +856,6 @@ export default function AssetViewport3D({
 
     const onKeyDown = (e) => {
       if (authModalOpen) return;
-      if (e.ctrlKey || e.metaKey) return;
 
       const target = e.target;
       const tag = target?.tagName?.toUpperCase?.() || "";
@@ -612,6 +867,14 @@ export default function AssetViewport3D({
       }
 
       const keyLower = (e.key || "").toLowerCase();
+
+      // Ctrl+Z / Cmd+Z: exit fullscreen cleanly if expanded, otherwise undo last camera zoom/move
+      if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && keyLower === "z") {
+        e.preventDefault();
+        undoCameraOrFullscreen();
+        return;
+      }
+      if (e.ctrlKey || e.metaKey) return;
 
       if (e.altKey && keyLower === "z") {
         e.preventDefault();
@@ -646,13 +909,14 @@ export default function AssetViewport3D({
 
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [previewEnabled, authModalOpen, focusSelectedMeshOrReset, toggleCameraMode, snapCameraView]);
+  }, [previewEnabled, authModalOpen, undoCameraOrFullscreen, focusSelectedMeshOrReset, toggleCameraMode, snapCameraView]);
 
   // Smooth spatial camera focus when clicking a defect (from ValidationReport or N-Panel)
   useEffect(() => {
     if (!inspectedDefect || inspectTick === 0 || isFastModeLocked) return;
     const st = sceneStateRef.current;
     if (!st.camera || !st.controls) return;
+    pushCameraHistory();
 
     const { targetKey } = resolveDefectInspectionProfile(inspectedDefect);
     const targets = st.inspectionTargets;
@@ -684,7 +948,7 @@ export default function AssetViewport3D({
 
     const nextPos = targetCenter.clone().addScaledVector(viewDir, desiredDist);
     startCameraFlyTo(nextPos, targetCenter, spatial.radius);
-  }, [inspectedDefect, inspectTick, isFastModeLocked, startCameraFlyTo]);
+  }, [inspectedDefect, inspectTick, isFastModeLocked, pushCameraHistory, startCameraFlyTo]);
 
   // Core Three.js Blender-Style Scene Lifecycle (Persp/Ortho + Raycaster + 5-Domain Overlays + Full Cleanup)
   useEffect(() => {
@@ -721,7 +985,10 @@ export default function AssetViewport3D({
     }
 
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-    renderer.setSize(width, height);
+    renderer.setSize(width, height, false);
+    renderer.domElement.style.width = "100%";
+    renderer.domElement.style.height = "100%";
+    renderer.domElement.style.display = "block";
     renderer.setClearColor(0x2d3035, 1);
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.NoToneMapping;
@@ -774,7 +1041,9 @@ export default function AssetViewport3D({
     controls.autoRotateSpeed = 1.8;
 
     const handleControlStart = () => {
+      pushCameraHistory();
       sceneStateRef.current.camAnim = null;
+      controls.enableDamping = true;
       setViewLabel(cameraModeRef.current === "ortho" ? "User Ortho" : "User Perspective");
     };
     controls.addEventListener("start", handleControlStart);
@@ -872,6 +1141,7 @@ export default function AssetViewport3D({
     st.uvCheckerMat = uvCheckerMat;
     st.uvCheckerTex = uvCheckerTex;
     st.meshByUuid = new Map();
+    st.boneByUuid = new Map();
     st.originalMaterials = new Map();
     st.originalMatProps = new Map();
     st.modelGroup = null;
@@ -896,9 +1166,24 @@ export default function AssetViewport3D({
         return;
       }
 
+      scene.add(rootObject);
+      st.modelGroup = rootObject;
+      rootObject.updateMatrixWorld(true);
+
+      // Extract untouched scene diagnostics FIRST before applying viewport clay/fallback overrides
+      const stats = analyzeObject3D(rootObject);
+      const inspectorData = extractSceneInspectorData(rootObject);
+
       rootObject.traverse((node) => {
+        if (node.isBone) {
+          st.boneByUuid.set(node.uuid, node);
+        }
         if (node.isMesh) {
           st.meshByUuid.set(node.uuid, node);
+          // Ensure .obj or raw meshes lacking vertex normals still shade cleanly in PBR & Solid modes
+          if (node.geometry && node.geometry.attributes?.position && !node.geometry.attributes.normal) {
+            node.geometry.computeVertexNormals();
+          }
           if (!node.material) {
             node.material = new THREE.MeshStandardMaterial({
               color: 0xa2a7ae,
@@ -921,9 +1206,6 @@ export default function AssetViewport3D({
           });
         }
       });
-
-      scene.add(rootObject);
-      st.modelGroup = rootObject;
 
       const box = new THREE.Box3().setFromObject(rootObject);
       const size = new THREE.Vector3();
@@ -969,6 +1251,7 @@ export default function AssetViewport3D({
 
       st.defaultCamPos.copy(camPos);
       st.defaultTarget.copy(center);
+      st.defaultOrthoHalfH = halfH;
       st.modelDist = dist;
       st.modelMaxDim = maxDim;
 
@@ -1089,9 +1372,6 @@ export default function AssetViewport3D({
         }
       });
 
-      const stats = analyzeObject3D(rootObject);
-      const inspectorData = extractSceneInspectorData(rootObject);
-
       queueMicrotask(() => {
         if (cancelled) return;
         setMeshStats(stats);
@@ -1114,6 +1394,8 @@ export default function AssetViewport3D({
         setLoadingFile(true);
         setLoadError("");
         setSelectedMeshUuid(null);
+        setSelectedMaterialUuid(null);
+        setSelectedBoneUuid(null);
         setHiddenMeshUuids({});
         setSoloMeshUuid(null);
       }
@@ -1147,24 +1429,40 @@ export default function AssetViewport3D({
       });
     }
 
-    const resizeObserver = new ResizeObserver((entries) => {
-      for (const entry of entries) {
-        const w = Math.max(100, entry.contentRect.width);
-        const h = Math.max(100, entry.contentRect.height);
-        const nextAspect = w / h;
+    const syncCanvasSize = () => {
+      if (cancelled || !mount) return;
+      const rect = mount.getBoundingClientRect();
+      const w = Math.max(100, Math.round(rect.width || mount.clientWidth || 640));
+      const h = Math.max(100, Math.round(rect.height || mount.clientHeight || 480));
+      const nextAspect = w / h;
 
-        perspCamera.aspect = nextAspect;
-        perspCamera.updateProjectionMatrix();
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      perspCamera.aspect = nextAspect;
+      perspCamera.updateProjectionMatrix();
 
-        const halfH = Math.max((orthoCamera.top - orthoCamera.bottom) * 0.5, 0.001);
-        orthoCamera.left = -halfH * nextAspect;
-        orthoCamera.right = halfH * nextAspect;
-        orthoCamera.updateProjectionMatrix();
+      const baseHalfH = Math.max(
+        st.defaultOrthoHalfH || (orthoCamera.top - orthoCamera.bottom) * 0.5,
+        0.001
+      );
+      orthoCamera.left = -baseHalfH * nextAspect;
+      orthoCamera.right = baseHalfH * nextAspect;
+      orthoCamera.top = baseHalfH;
+      orthoCamera.bottom = -baseHalfH;
+      orthoCamera.updateProjectionMatrix();
 
-        renderer.setSize(w, h);
+      renderer.setSize(w, h, false);
+      controls.update();
+      if (st.camera) {
+        renderer.render(scene, st.camera);
       }
+    };
+    st.syncCanvasSize = syncCanvasSize;
+
+    const resizeObserver = new ResizeObserver(() => {
+      syncCanvasSize();
     });
     resizeObserver.observe(mount);
+    window.addEventListener("resize", syncCanvasSize);
 
     // Authentic Blender 6-Axis Z-Sorted Navigation Gizmo Sync (Zero React Re-Renders)
     const invCamQuat = new THREE.Quaternion();
@@ -1248,12 +1546,17 @@ export default function AssetViewport3D({
           cam.zoom = st.camAnim.startZoom + (st.camAnim.endZoom - st.camAnim.startZoom) * eased;
           cam.updateProjectionMatrix();
         }
+        // Flush OrbitControls damping while flying so wheel inertia never fights zoom/undo/reset
+        controls.enableDamping = false;
+        controls.update();
         if (progress >= 1) {
           st.camAnim = null;
+          controls.enableDamping = true;
         }
+      } else {
+        controls.enableDamping = true;
+        controls.update();
       }
-
-      controls.update();
       updateBlenderGizmo();
       if (cam) {
         renderer.render(scene, cam);
@@ -1263,10 +1566,13 @@ export default function AssetViewport3D({
 
     return () => {
       cancelled = true;
+      st.syncCanvasSize = null;
+      camHistoryRef.current = [];
       if (objectUrl) {
         URL.revokeObjectURL(objectUrl);
       }
       resizeObserver.disconnect();
+      window.removeEventListener("resize", syncCanvasSize);
       controls.removeEventListener("start", handleControlStart);
       renderer.domElement.removeEventListener("wheel", stopWheelBubble);
       renderer.domElement.removeEventListener("pointerdown", handlePointerDown);
@@ -1288,14 +1594,15 @@ export default function AssetViewport3D({
     const target = st.controls.target.clone();
     const fovRad = (st.perspCamera.fov * Math.PI) / 180;
 
+    const baseHalfH = Math.max(st.defaultOrthoHalfH || 2.0, 0.001);
     if (cameraMode === "ortho" && st.camera !== st.orthoCamera) {
       const dist = Math.max(st.perspCamera.position.distanceTo(target), 0.1);
-      const halfH = dist * Math.tan(fovRad / 2);
-      st.orthoCamera.left = -halfH * aspect;
-      st.orthoCamera.right = halfH * aspect;
-      st.orthoCamera.top = halfH;
-      st.orthoCamera.bottom = -halfH;
-      st.orthoCamera.zoom = 1;
+      const curHalfH = Math.max(dist * Math.tan(fovRad / 2), 1e-4);
+      st.orthoCamera.left = -baseHalfH * aspect;
+      st.orthoCamera.right = baseHalfH * aspect;
+      st.orthoCamera.top = baseHalfH;
+      st.orthoCamera.bottom = -baseHalfH;
+      st.orthoCamera.zoom = Math.min(40, Math.max(0.05, baseHalfH / curHalfH));
       st.orthoCamera.position.copy(st.perspCamera.position);
       st.orthoCamera.quaternion.copy(st.perspCamera.quaternion);
       st.orthoCamera.updateProjectionMatrix();
@@ -1317,6 +1624,15 @@ export default function AssetViewport3D({
       st.controls.update();
     }
   }, [cameraMode, loadingFile]);
+
+  // Sync canvas immediately when toggling side panels so there is zero 1-frame aspect stretch
+  useEffect(() => {
+    if (!previewEnabled) return undefined;
+    const raf = window.requestAnimationFrame(() => {
+      sceneStateRef.current.syncCanvasSize?.();
+    });
+    return () => window.cancelAnimationFrame(raf);
+  }, [outlinerOpen, nPanelOpen, previewEnabled]);
 
   // Sync Auto-Rotate
   useEffect(() => {
@@ -1346,6 +1662,11 @@ export default function AssetViewport3D({
         lineObj.visible = soloMeshUuid ? srcUuid === soloMeshUuid : !hiddenMeshUuids[srcUuid];
       });
     }
+    if (st.selectionHelper) {
+      const selUuid = selectedMeshUuidRef.current;
+      const selNode = selUuid ? st.meshByUuid.get(selUuid) : null;
+      st.selectionHelper.visible = Boolean(selNode && selNode.visible);
+    }
   }, [hiddenMeshUuids, soloMeshUuid, loadingFile]);
 
   // Sync 3D Selection Highlight Box around Selected Sub-Mesh
@@ -1361,6 +1682,7 @@ export default function AssetViewport3D({
     const node = st.meshByUuid.get(selectedMeshUuid);
     const helper = buildSelectionOutlineHelper(node);
     if (helper) {
+      helper.visible = Boolean(node.visible);
       st.scene.add(helper);
       st.selectionHelper = helper;
     }
@@ -1385,9 +1707,15 @@ export default function AssetViewport3D({
       profileCode: activeProfile?.code || "",
     });
     if (nextRef) {
-      nextRef.visible = scaleRefActive;
       st.scene.add(nextRef);
       st.scaleRefHelper = nextRef;
+    }
+  }, [defectFlags.hasScaleConflict100x, activeProfile?.code, loadingFile]);
+
+  useEffect(() => {
+    const st = sceneStateRef.current;
+    if (st.scaleRefHelper) {
+      st.scaleRefHelper.visible = scaleRefActive;
     }
   }, [scaleRefActive, defectFlags.hasScaleConflict100x, activeProfile?.code, loadingFile]);
 
@@ -1550,6 +1878,10 @@ export default function AssetViewport3D({
   );
 
   const handleToggleOverlay = useCallback((key, checked) => {
+    if (key === "INVERTED_NORMALS" && checked) {
+      setUvCheckerActive(false);
+      setShadingMode((prev) => (prev === "wire" ? "solid" : prev));
+    }
     setManualOverlays((prev) => ({ ...prev, [key]: checked }));
   }, []);
 
@@ -1582,17 +1914,42 @@ export default function AssetViewport3D({
     setHiddenMeshUuids({});
   }, []);
 
-  const handleSelectMaterialFromOutliner = useCallback(() => {
+  const handleSelectMaterialFromOutliner = useCallback((matUuid) => {
+    setSelectedMaterialUuid(matUuid || null);
     setNPanelOpen(true);
     setNPanelTab("material");
   }, []);
 
-  const handleSelectBoneFromOutliner = useCallback(() => {
-    setShowSkeleton(true);
-    setXRayMode(true);
-    setNPanelOpen(true);
-    setNPanelTab("rig");
-  }, []);
+  const handleSelectBoneFromOutliner = useCallback(
+    (boneUuid) => {
+      setSelectedBoneUuid(boneUuid || null);
+      setShowSkeleton(true);
+      setXRayMode(true);
+      setNPanelOpen(true);
+      setNPanelTab("rig");
+
+      const st = sceneStateRef.current;
+      const boneNode = boneUuid ? st.boneByUuid?.get(boneUuid) : null;
+      if (boneNode && st.camera && st.controls) {
+        pushCameraHistory();
+        boneNode.updateMatrixWorld(true);
+        const bonePos = new THREE.Vector3();
+        boneNode.getWorldPosition(bonePos);
+        const radius = Math.max((st.modelMaxDim || 2.0) * 0.24, 0.2);
+        const fovRad = ((st.perspCamera?.fov || 40) * Math.PI) / 180;
+        const desiredDist = Math.max(
+          (radius / Math.sin(fovRad / 2)) * 1.25,
+          st.controls.minDistance * 1.5,
+          0.25
+        );
+        const viewDir = st.camera.position.clone().sub(st.controls.target);
+        if (viewDir.lengthSq() < 1e-6) viewDir.set(0.68, 0.44, 0.76);
+        viewDir.normalize();
+        startCameraFlyTo(bonePos.clone().addScaledVector(viewDir, desiredDist), bonePos, radius);
+      }
+    },
+    [pushCameraHistory, startCameraFlyTo]
+  );
 
   const handleToggleUvChecker = useCallback(() => {
     setUvCheckerActive((prev) => {
@@ -1607,18 +1964,20 @@ export default function AssetViewport3D({
   return (
     <section
       ref={sectionRef}
+      data-viewport-root
+      data-lenis-prevent={isFullscreen ? "" : undefined}
       aria-labelledby="viewport-heading"
       data-scroll-reveal
       className={
         isCssFullscreen
-          ? "fixed inset-0 z-80 flex flex-col overflow-hidden border border-[#c7ff2e]/50 bg-[#0a0a0a]"
+          ? "fixed inset-0 z-100 flex h-screen w-screen flex-col overflow-hidden overscroll-contain border border-[#c7ff2e]/50 bg-[#0a0a0a]"
           : isNativeFullscreen
-            ? "flex h-screen w-screen flex-col overflow-hidden bg-[#0a0a0a]"
-            : "dossier-frame flex h-full flex-col overflow-hidden"
+            ? "flex flex-col overflow-hidden overscroll-contain bg-[#0a0a0a]"
+            : "dossier-frame flex flex-col overflow-hidden"
       }
     >
       {/* Top Dossier Header */}
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#c9d0d6]/16 bg-[#17191d] px-4 py-3">
+      <div className="flex min-h-12 flex-wrap items-center justify-between gap-2 border-b border-[#c9d0d6]/16 bg-[#17191d] px-4 py-2.5">
         <div className="flex min-w-0 items-center gap-2.5">
           <span className="inline-flex h-6 w-6 shrink-0 items-center justify-center bg-[#c7ff2e] font-mono text-[11px] font-bold text-[#0a0a0a]">
             03
@@ -1630,11 +1989,11 @@ export default function AssetViewport3D({
             {t.viewport.title}
           </h2>
           {fileName ? (
-            <span className="hidden max-w-52 truncate border border-[#c9d0d6]/25 bg-[#0a0a0a] px-2 py-0.5 font-mono text-[10px] text-[#c9d0d6] sm:inline-block">
+            <span className="hidden max-w-60 truncate border border-[#c9d0d6]/20 bg-[#0a0a0a] px-2.5 py-0.5 font-mono text-[10px] text-[#c9d0d6] sm:inline-block">
               {fileName}
             </span>
           ) : (
-            <span className="border border-[#c9d0d6]/25 bg-[#0a0a0a] px-2 py-0.5 font-mono text-[10px] uppercase text-[#6f7780]">
+            <span className="border border-[#c9d0d6]/20 bg-[#0a0a0a] px-2.5 py-0.5 font-mono text-[10px] uppercase text-[#8b949e]">
               {t.viewport.emptyBadge}
             </span>
           )}
@@ -1651,19 +2010,30 @@ export default function AssetViewport3D({
               type="button"
               disabled={isFastModeLocked}
               onClick={() => setUserPreviewToggle((v) => !v)}
-              className={`btn-tactile border px-2.5 py-1 font-mono text-[10px] font-bold uppercase tracking-wider ${
+              className={`btn-tactile inline-flex h-7 items-center gap-1.5 border px-2.5 font-mono text-[10px] font-bold uppercase tracking-wider ${
                 isFastModeLocked
                   ? "cursor-not-allowed border-[#c9d0d6]/20 bg-[#17191d] text-[#6f7780]"
                   : previewEnabled
                     ? "border-[#c7ff2e] bg-[#c7ff2e] text-[#0a0a0a]"
-                    : "border-[#c9d0d6]/30 bg-[#17191d] text-[#f7f7f1] hover:border-[#c7ff2e]"
+                    : "border-[#c9d0d6]/30 bg-[#0c0e12] text-[#f7f7f1] hover:border-[#c7ff2e]"
               }`}
             >
-              {isFastModeLocked
-                ? t.viewport.fastModeLocked
-                : previewEnabled
-                  ? t.viewport.toggleOn
-                  : t.viewport.toggleOff}
+              <span
+                className={`h-1.5 w-1.5 rounded-full ${
+                  isFastModeLocked
+                    ? "bg-[#6f7780]"
+                    : previewEnabled
+                      ? "bg-[#0a0a0a]"
+                      : "bg-[#6f7780]"
+                }`}
+              />
+              <span>
+                {isFastModeLocked
+                  ? t.viewport.fastModeLocked
+                  : previewEnabled
+                    ? t.viewport.toggleOn
+                    : t.viewport.toggleOff}
+              </span>
             </button>
           )}
         </div>
@@ -1673,7 +2043,7 @@ export default function AssetViewport3D({
       {!file ? (
         /* STATE A — IDLE BLENDER-STYLE READY CANVAS (Zero fake demo meshes) */
         <div
-          className="relative flex min-h-112.5 flex-1 flex-col items-center justify-center overflow-hidden p-8 text-center sm:min-h-125"
+          className="relative flex min-h-112.5 flex-1 flex-col items-center justify-center overflow-hidden p-8 text-center lg:min-h-140"
           style={{
             background:
               "radial-gradient(circle at 50% 42%, #34383e 0%, #26292e 60%, #1c1e22 100%)",
@@ -1688,8 +2058,24 @@ export default function AssetViewport3D({
               backgroundSize: "32px 32px",
             }}
           />
-          <div className="relative z-10 max-w-md border border-[#c9d0d6]/20 bg-[#141619]/92 p-7">
-            <div className="mx-auto h-12 w-12 overflow-hidden border border-[#c7ff2e]/50">
+          <div className="relative z-10 w-full max-w-md border border-[#c9d0d6]/22 bg-[#111317]/94 p-7 shadow-2xl">
+            <span
+              aria-hidden="true"
+              className="pointer-events-none absolute -left-px -top-px h-3 w-3 border-l-2 border-t-2 border-[#c7ff2e]"
+            />
+            <span
+              aria-hidden="true"
+              className="pointer-events-none absolute -right-px -top-px h-3 w-3 border-r-2 border-t-2 border-[#c7ff2e]"
+            />
+            <span
+              aria-hidden="true"
+              className="pointer-events-none absolute -bottom-px -left-px h-3 w-3 border-b-2 border-l-2 border-[#c7ff2e]"
+            />
+            <span
+              aria-hidden="true"
+              className="pointer-events-none absolute -bottom-px -right-px h-3 w-3 border-b-2 border-r-2 border-[#c7ff2e]"
+            />
+            <div className="mx-auto h-12 w-12 overflow-hidden border border-[#c7ff2e]/55 bg-[#0a0a0a]">
               <Image
                 src="/logo.png"
                 alt="VALMEDLS Logo"
@@ -1702,8 +2088,7 @@ export default function AssetViewport3D({
               BLENDER WORKBENCH · OUTLINER · N-PANEL 5 DOMAIN
             </p>
             <h3
-              key={`vp-idle-${lang}`}
-              data-text-slow-chars
+              data-text-reveal
               className="font-display mt-2 text-3xl font-extrabold uppercase tracking-[0.02em] text-[#f7f7f1]"
             >
               {t.viewport.idleTitle}
@@ -1711,13 +2096,13 @@ export default function AssetViewport3D({
             <p className="mt-2.5 text-xs leading-relaxed text-[#c9d0d6]">{t.viewport.idleSub}</p>
             <div
               data-inner-stagger
-              className="mt-5 flex flex-wrap items-center justify-center gap-2 font-mono text-[10px] font-bold text-[#c9d0d6]"
+              className="mt-5 grid grid-cols-4 gap-2 border-t border-[#c9d0d6]/14 pt-4 font-mono text-[10px] font-bold text-[#c9d0d6]"
             >
               {[".GLB", ".GLTF", ".FBX", ".OBJ"].map((ext) => (
                 <span
                   key={ext}
                   data-inner-item
-                  className="border border-[#c9d0d6]/25 bg-[#0a0a0a]/80 px-2.5 py-1"
+                  className="border border-[#c9d0d6]/22 bg-[#0a0a0a]/85 py-1.5 text-center tracking-wider"
                 >
                   {ext}
                 </span>
@@ -1727,8 +2112,8 @@ export default function AssetViewport3D({
         </div>
       ) : isFastModeLocked ? (
         /* STATE B — AUTOMATIC FAST MODE (>500K TRIANGLES, R-SYS-05) */
-        <div className="flex min-h-112.5 flex-1 flex-col items-center justify-center bg-[#14161a] p-8 text-center sm:min-h-125">
-          <div className="max-w-lg border border-[#f59e0b]/55 bg-[#f59e0b]/10 p-6">
+        <div className="flex min-h-112.5 flex-1 flex-col items-center justify-center bg-[#14161a] p-8 text-center lg:min-h-140">
+          <div className="w-full max-w-lg border border-[#f59e0b]/55 bg-[#f59e0b]/10 p-7">
             <p className="font-mono text-[10px] font-bold uppercase tracking-[0.18em] text-[#fcd34d]">
               {t.viewport.fastModeTag}
             </p>
@@ -1737,7 +2122,7 @@ export default function AssetViewport3D({
             </h3>
             <p className="mt-3 text-xs leading-relaxed text-[#c9d0d6]">
               {t.viewport.fastModeBodyPre}{" "}
-              <strong className="font-mono text-[#fcd34d]">
+              <strong className="font-mono text-[#fcd34d] tabular-nums">
                 {triangleCount.toLocaleString(locale)}
               </strong>{" "}
               {t.viewport.fastModeBodyPost}
@@ -1746,21 +2131,23 @@ export default function AssetViewport3D({
         </div>
       ) : !previewEnabled ? (
         /* GPU SAVER TOGGLED OFF */
-        <div className="flex min-h-112.5 flex-1 flex-col items-center justify-center bg-[#181a1f] p-8 text-center sm:min-h-125">
-          <p className="font-display text-2xl font-extrabold uppercase text-[#f7f7f1]">
-            {t.viewport.offTitle}
-          </p>
-          <p className="mt-2 max-w-md text-xs leading-relaxed text-[#c9d0d6]">
-            {t.viewport.offDesc}
-          </p>
-          <button
-            type="button"
-            onClick={() => setUserPreviewToggle(true)}
-            className="btn-tactile btn-lime mt-5 px-5 py-2.5 font-display text-sm font-extrabold uppercase tracking-widest"
-          >
-            <span>{t.viewport.enable3d}</span>
-            <ButtonArrow size={16} />
-          </button>
+        <div className="flex min-h-112.5 flex-1 flex-col items-center justify-center bg-[#14161a] p-8 text-center lg:min-h-140">
+          <div className="w-full max-w-lg border border-[#c9d0d6]/20 bg-[#0e1013] p-7">
+            <p className="font-display text-2xl font-extrabold uppercase text-[#f7f7f1]">
+              {t.viewport.offTitle}
+            </p>
+            <p className="mt-2.5 text-xs leading-relaxed text-[#c9d0d6]">
+              {t.viewport.offDesc}
+            </p>
+            <button
+              type="button"
+              onClick={() => setUserPreviewToggle(true)}
+              className="btn-tactile btn-lime mt-5 px-5 py-2.5 font-display text-sm font-extrabold uppercase tracking-widest"
+            >
+              <span>{t.viewport.enable3d}</span>
+              <ButtonArrow size={16} />
+            </button>
+          </div>
         </div>
       ) : (
         /* STATE C — FULL BLENDER-STYLE 3D WORKBENCH (Toolbar + Outliner + Canvas + 5-Tab N-Panel) */
@@ -1809,11 +2196,17 @@ export default function AssetViewport3D({
           />
 
           {/* 3-Column Workbench Area: Collapsible Outliner · WebGL Canvas · Collapsible N-Panel */}
-          <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
+          <div
+            className={`flex min-h-0 flex-1 flex-col lg:flex-row ${
+              isFullscreen ? "" : "lg:h-140 lg:flex-none"
+            }`}
+          >
             {outlinerOpen && (
               <ViewportOutlinerPanel
                 sceneData={sceneData}
                 selectedMeshUuid={selectedMeshUuid}
+                selectedMaterialUuid={selectedMaterialUuid}
+                selectedBoneUuid={selectedBoneUuid}
                 hiddenMeshUuids={hiddenMeshUuids}
                 soloMeshUuid={soloMeshUuid}
                 onSelectMesh={handleSelectMeshFromOutliner}
@@ -1830,13 +2223,13 @@ export default function AssetViewport3D({
 
             {/* Center 3D WebGL Canvas */}
             <div
-              className={`relative min-w-0 flex-1 select-none overflow-hidden bg-[#2b2e33] ${
-                isFullscreen ? "min-h-80" : "min-h-105 sm:min-h-125"
+              className={`relative min-h-0 min-w-0 flex-1 select-none overflow-hidden bg-[#2b2e33] ${
+                isFullscreen ? "min-h-80" : "min-h-105 lg:h-full lg:min-h-0"
               }`}
-              onDoubleClick={resetCamera}
             >
               <div
                 ref={mountRef}
+                onDoubleClick={resetCamera}
                 className="absolute inset-0 h-full w-full cursor-grab active:cursor-grabbing"
               />
 
@@ -1858,10 +2251,10 @@ export default function AssetViewport3D({
 
               {/* TOP-LEFT — Compact Blender Mesh Statistics HUD */}
               {showStatsHud && (
-                <div className="pointer-events-none absolute left-3 top-3 z-20 w-48 border border-white/14 bg-[#111214]/86 p-2.5 font-mono text-[10px] text-[#d5dce4]">
-                  <div className="flex items-center justify-between gap-2 border-b border-white/10 pb-1.5">
+                <div className="pointer-events-none absolute left-3 top-3 z-20 w-50 border border-[#c9d0d6]/18 bg-[#0c0d10]/88 p-2.5 font-mono text-[10px] text-[#d5dce4] backdrop-blur-sm">
+                  <div className="flex items-center justify-between gap-2 border-b border-[#c9d0d6]/14 pb-1.5">
                     <span className="truncate font-bold text-[#f7f7f1]">{viewLabel}</span>
-                    <span className="shrink-0 bg-[#c7ff2e]/18 px-1.5 py-0.5 text-[8px] font-bold uppercase text-[#c7ff2e]">
+                    <span className="shrink-0 bg-[#c7ff2e]/16 px-1.5 py-0.5 text-[8px] font-bold uppercase text-[#c7ff2e]">
                       {overlays.INVERTED_NORMALS
                         ? "NORMALS"
                         : uvCheckerActive
@@ -1872,7 +2265,7 @@ export default function AssetViewport3D({
                       {xRayMode ? " · X" : ""}
                     </span>
                   </div>
-                  <dl className="mt-1.5 grid grid-cols-2 gap-x-2 gap-y-0.5 text-[10px]">
+                  <dl className="mt-1.5 grid grid-cols-2 gap-x-2 gap-y-0.5 text-[10px] tabular-nums">
                     <dt className="text-[#8b949e]">{t.viewport.hudObjects}</dt>
                     <dd className="text-right font-semibold text-[#f7f7f1]">
                       {displayStats.meshCount}
@@ -1898,8 +2291,8 @@ export default function AssetViewport3D({
                       {displayStats.isRigged ? `${displayStats.boneCount} B` : "—"}
                     </dd>
                   </dl>
-                  <div className="mt-1.5 border-t border-white/10 pt-1 text-[9px] text-[#9aa3ad]">
-                    <span className="text-[#8b949e]">{t.viewport.hudBBox}: </span>
+                  <div className="mt-1.5 flex items-center justify-between gap-2 border-t border-[#c9d0d6]/14 pt-1.5 text-[9px] text-[#9aa3ad] tabular-nums">
+                    <span className="text-[#8b949e]">{t.viewport.hudBBox}</span>
                     <span className="font-semibold text-[#f7f7f1]">
                       {formatDim(displayStats.dimensions.x)}×{formatDim(displayStats.dimensions.y)}×
                       {formatDim(displayStats.dimensions.z)}
@@ -1908,9 +2301,9 @@ export default function AssetViewport3D({
                 </div>
               )}
 
-              {/* TOP-RIGHT — Interactive 3D Axis Gizmo + Home/Zoom */}
-              <div className="absolute right-3 top-3 z-20 flex flex-col items-center gap-1.5">
-                <div className="rounded-full bg-[#111214]/70 p-1">
+              {/* TOP-RIGHT — Symmetrical 84px Interactive 3D Axis Gizmo + Home/Zoom Strip */}
+              <div className="absolute right-3 top-3 z-20 flex w-21 flex-col items-center gap-1.5">
+                <div className="flex h-21 w-21 items-center justify-center rounded-full border border-[#c9d0d6]/18 bg-[#0c0d10]/84 p-1 backdrop-blur-sm">
                   <svg
                     ref={gizmoSvgRef}
                     width="76"
@@ -2000,14 +2393,14 @@ export default function AssetViewport3D({
                   </svg>
                 </div>
 
-                {/* Reset Home & Zoom Controls directly beneath Gizmo */}
-                <div className="flex items-center gap-1 border border-white/14 bg-[#111214]/88 p-1">
+                {/* Reset Home & Zoom Controls directly beneath Gizmo — exact matching w-21 width */}
+                <div className="grid h-7 w-21 grid-cols-3 divide-x divide-[#c9d0d6]/14 border border-[#c9d0d6]/18 bg-[#0c0d10]/88 backdrop-blur-sm">
                   <button
                     type="button"
                     onClick={resetCamera}
                     title={t.viewport.resetView}
                     aria-label={t.viewport.resetView}
-                    className="flex h-6 w-6 items-center justify-center text-[#c9d0d6] hover:bg-white/10 hover:text-[#c7ff2e]"
+                    className="flex h-full items-center justify-center text-[#c9d0d6] transition-colors hover:bg-white/10 hover:text-[#c7ff2e]"
                   >
                     <svg width="13" height="13" viewBox="0 0 16 16" fill="none" aria-hidden="true">
                       <path
@@ -2023,7 +2416,7 @@ export default function AssetViewport3D({
                     onClick={() => zoomCamera(0.78)}
                     title="Zoom In"
                     aria-label="Zoom In"
-                    className="flex h-6 w-6 items-center justify-center font-mono text-xs font-bold text-[#c9d0d6] hover:bg-white/10 hover:text-[#c7ff2e]"
+                    className="flex h-full items-center justify-center font-mono text-xs font-bold text-[#c9d0d6] transition-colors hover:bg-white/10 hover:text-[#c7ff2e]"
                   >
                     +
                   </button>
@@ -2032,7 +2425,7 @@ export default function AssetViewport3D({
                     onClick={() => zoomCamera(1.28)}
                     title="Zoom Out"
                     aria-label="Zoom Out"
-                    className="flex h-6 w-6 items-center justify-center font-mono text-xs font-bold text-[#c9d0d6] hover:bg-white/10 hover:text-[#c7ff2e]"
+                    className="flex h-full items-center justify-center font-mono text-xs font-bold text-[#c9d0d6] transition-colors hover:bg-white/10 hover:text-[#c7ff2e]"
                   >
                     −
                   </button>
@@ -2042,7 +2435,7 @@ export default function AssetViewport3D({
               {/* BOTTOM-LEFT — Active Defect Chip + Face Orientation / Scale 100x Legend */}
               <div className="absolute bottom-3 left-3 z-20 flex max-w-[78%] flex-col items-start gap-1.5">
                 {activeDefectLocalized && (
-                  <div className="flex flex-wrap items-center gap-2 border border-[#c7ff2e] bg-[#0a0a0a]/94 px-3 py-1.5 font-mono text-[10px]">
+                  <div className="flex flex-wrap items-center gap-2 border border-[#c7ff2e] bg-[#0c0d10]/94 px-2.5 py-1.5 font-mono text-[10px] backdrop-blur-sm">
                     <span className="bg-[#c7ff2e] px-1.5 py-0.5 font-extrabold text-[#0a0a0a]">
                       {t.viewport.inspectingChip}
                     </span>
@@ -2055,7 +2448,7 @@ export default function AssetViewport3D({
                     <button
                       type="button"
                       onClick={resetCamera}
-                      className="border border-[#c9d0d6]/30 bg-[#17191d] px-2 py-0.5 font-bold uppercase text-[#c9d0d6] hover:border-[#c7ff2e] hover:text-[#c7ff2e]"
+                      className="border border-[#c9d0d6]/30 bg-[#17191d] px-2 py-0.5 font-bold uppercase text-[#c9d0d6] transition-colors hover:border-[#c7ff2e] hover:text-[#c7ff2e]"
                     >
                       {t.viewport.resetView}
                     </button>
@@ -2063,7 +2456,7 @@ export default function AssetViewport3D({
                 )}
 
                 {overlays.INVERTED_NORMALS && (
-                  <div className="pointer-events-none flex items-center gap-3 border border-white/14 bg-[#111214]/90 px-2.5 py-1 font-mono text-[10px]">
+                  <div className="pointer-events-none flex items-center gap-3 border border-[#c9d0d6]/18 bg-[#0c0d10]/90 px-2.5 py-1.5 font-mono text-[10px] backdrop-blur-sm">
                     <span className="inline-flex items-center gap-1.5 text-[#93c5fd]">
                       <span className="h-2 w-2 rounded-full bg-[#2563eb]" />
                       {t.viewport.legendFront}
@@ -2076,14 +2469,14 @@ export default function AssetViewport3D({
                 )}
 
                 {scaleRefActive && defectFlags.hasScaleConflict100x && (
-                  <div className="pointer-events-none border border-[#ef4444]/70 bg-[#0a0a0a]/92 px-2.5 py-1 font-mono text-[10px] font-bold text-[#fca5a5]">
+                  <div className="pointer-events-none border border-[#ef4444]/70 bg-[#0c0d10]/92 px-2.5 py-1.5 font-mono text-[10px] font-bold text-[#fca5a5] backdrop-blur-sm">
                     ! {t.viewport.legendScale100x}
                   </div>
                 )}
               </div>
 
               {/* BOTTOM-RIGHT — Compact Interaction Hint Strip */}
-              <div className="pointer-events-none absolute bottom-3 right-3 z-20 hidden items-center gap-2 border border-white/12 bg-[#111214]/84 px-2.5 py-1 font-mono text-[9px] text-[#9aa3ad] sm:flex">
+              <div className="pointer-events-none absolute bottom-3 right-3 z-20 hidden items-center gap-2 border border-[#c9d0d6]/18 bg-[#0c0d10]/88 px-2.5 py-1.5 font-mono text-[9px] text-[#9aa3ad] backdrop-blur-sm sm:flex">
                 <span>{t.viewport.hintOrbit}</span>
                 <span>·</span>
                 <span>{t.viewport.hintPan}</span>
@@ -2104,6 +2497,8 @@ export default function AssetViewport3D({
                 metrics={metrics}
                 activeProfile={activeProfile}
                 selectedMeshUuid={selectedMeshUuid}
+                selectedMaterialUuid={selectedMaterialUuid}
+                selectedBoneUuid={selectedBoneUuid}
                 onClearSelectMesh={() => setSelectedMeshUuid(null)}
                 uvCheckerActive={uvCheckerActive}
                 onToggleUvChecker={handleToggleUvChecker}

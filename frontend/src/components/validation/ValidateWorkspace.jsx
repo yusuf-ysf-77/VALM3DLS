@@ -191,7 +191,7 @@ export default function ValidateWorkspace() {
         setSession(saved);
 
         const nextCount = typeof saved.historyCount === "number" ? saved.historyCount : undefined;
-        const nextLimit = typeof saved.historyLimit === "number" ? saved.historyLimit : 10;
+        const nextLimit = typeof saved.historyLimit === "number" ? saved.historyLimit : 50;
         if (typeof nextCount === "number") {
           setHistoryStats({ count: nextCount, limit: nextLimit });
         }
@@ -423,14 +423,10 @@ export default function ValidateWorkspace() {
         {/* ROW 1 — Synthetic Logistics 3-Tone Dossier Masthead */}
         <header
           data-scroll-reveal
-          data-scroll-stagger
           className="dossier-frame grid grid-cols-1 lg:grid-cols-12"
         >
           {/* Left 2-Col Solid Acid-Lime Serial Strip */}
-          <div
-            data-scroll-item
-            className="flex flex-row items-center justify-between border-b border-[#0a0a0a] bg-[#c7ff2e] p-5 text-[#0a0a0a] lg:col-span-2 lg:flex-col lg:items-start lg:border-b-0 lg:border-r"
-          >
+          <div className="flex flex-row items-center justify-between border-b border-[#0a0a0a] bg-[#c7ff2e] p-5 text-[#0a0a0a] lg:col-span-2 lg:flex-col lg:items-start lg:border-b-0 lg:border-r">
             <div>
               <span className="font-mono text-[10px] font-bold uppercase tracking-[0.16em]">
                 {t.validate.sector}
@@ -448,10 +444,7 @@ export default function ValidateWorkspace() {
           </div>
 
           {/* Center 6-Col Obsidian Display Headline */}
-          <div
-            data-scroll-item
-            className="flex flex-col justify-between p-6 sm:p-7 lg:col-span-6"
-          >
+          <div className="flex flex-col justify-between p-6 sm:p-7 lg:col-span-6">
             <div className="flex items-center justify-between font-mono text-[10px] font-bold uppercase tracking-[0.18em] text-[#6f7780]">
               <span>{t.validate.eyebrow}</span>
               <CrosshairMark size={22} className="text-[#c7ff2e]" />
@@ -459,8 +452,7 @@ export default function ValidateWorkspace() {
 
             <div className="my-4">
               <h1
-                key={lang}
-                data-text-slow-chars
+                data-text-reveal
                 className="font-display text-5xl font-extrabold uppercase leading-[0.88] tracking-[-0.01em] text-[#f7f7f1] sm:text-6xl"
               >
                 <span className="block">{t.validate.headline1}</span>
@@ -481,10 +473,7 @@ export default function ValidateWorkspace() {
           </div>
 
           {/* Right 4-Col Crisp Warm Alabaster Manifest Gate */}
-          <div
-            data-scroll-item
-            className="flex flex-col justify-between border-t border-[#c9d0d6]/20 bg-[#f7f7f1] p-6 text-[#0a0a0a] lg:col-span-4 lg:border-l lg:border-t-0"
-          >
+          <div className="flex flex-col justify-between border-t border-[#c9d0d6]/20 bg-[#f7f7f1] p-6 text-[#0a0a0a] lg:col-span-4 lg:border-l lg:border-t-0">
             <div className="flex items-center justify-between font-mono text-[10px] font-bold uppercase tracking-[0.16em]">
               <span>{t.validate.routingActive}</span>
               <CornerArrowMark size={22} className="text-[#0a0a0a]" />
@@ -559,48 +548,42 @@ export default function ValidateWorkspace() {
           </div>
         )}
 
-        {/* ROW 2 — Focused 5/7 Control Deck (Route Selector + Upload & Step-by-Step Guide) */}
-        <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-          <div className="lg:col-span-5">
-            <RouteSelector
-              profiles={profiles}
-              selectedCode={selectedProfileCode}
-              onSelect={handleSelectProfile}
-            />
-          </div>
-          <div className="lg:col-span-7">
-            <AssetDropzone
-              uploadedFile={uploadedFile}
-              onFileAccepted={handleFileAccepted}
-            />
-          </div>
+        {/* ROW 2A — Full-Width 4-Column Exchange Route Selector */}
+        <RouteSelector
+          profiles={profiles}
+          selectedCode={selectedProfileCode}
+          onSelect={handleSelectProfile}
+        />
+
+        {/* ROW 2B — Full-Width Highlighted 3D Asset Dropzone & Step Guide */}
+        <AssetDropzone
+          uploadedFile={uploadedFile}
+          onFileAccepted={handleFileAccepted}
+        />
+
+        {/* ROW 3A — Full-Width Blender-Style Three.js 3D Inspection Viewport */}
+        <div ref={viewportSectionRef} className="w-full">
+          <AssetViewport3D
+            key={viewportKey}
+            file={uploadedFile}
+            fileName={session?.fileName || uploadedFile?.name || ""}
+            triangleCount={session?.triangleCount || 0}
+            defects={session?.defects || []}
+            metrics={session?.metricsJson || null}
+            activeProfile={
+              session?.profile ||
+              profiles.find((p) => p.code === selectedProfileCode) ||
+              SOFTWARE_PROFILES[0]
+            }
+            inspectedDefect={inspectedDefect}
+            inspectTick={inspectTick}
+            onInspectDefect={(defect) => handleInspectDefect(defect, { scroll: false })}
+            onClearInspect={() => setInspectedDefect(null)}
+          />
         </div>
 
-        {/* ROW 3 — Focused 8/4 Blender-Style Three.js Viewport + Verdict Tower */}
-        <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-          <div ref={viewportSectionRef} className="lg:col-span-8">
-            <AssetViewport3D
-              key={viewportKey}
-              file={uploadedFile}
-              fileName={session?.fileName || uploadedFile?.name || ""}
-              triangleCount={session?.triangleCount || 0}
-              defects={session?.defects || []}
-              metrics={session?.metricsJson || null}
-              activeProfile={
-                session?.profile ||
-                profiles.find((p) => p.code === selectedProfileCode) ||
-                SOFTWARE_PROFILES[0]
-              }
-              inspectedDefect={inspectedDefect}
-              inspectTick={inspectTick}
-              onInspectDefect={(defect) => handleInspectDefect(defect, { scroll: false })}
-              onClearInspect={() => setInspectedDefect(null)}
-            />
-          </div>
-          <div className="lg:col-span-4">
-            <ValidationVerdictTower session={session} />
-          </div>
-        </div>
+        {/* ROW 3B — Full-Width Verdict Summary & 5-Domain Audit Strip */}
+        <ValidationVerdictTower session={session} />
 
         {/* ROW 4 — Full Detailed Findings, Repair Steps & Inference Trace */}
         {session && (

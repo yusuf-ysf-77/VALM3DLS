@@ -31,8 +31,8 @@ export class AuthService {
   ) {}
 
   getMaxHistoryPerUser(): number {
-    const parsed = Number(this.configService.get<string>('MAX_HISTORY_PER_USER') || 10);
-    return Number.isInteger(parsed) && parsed > 0 ? parsed : 10;
+    const parsed = Number(this.configService.get<string>('MAX_HISTORY_PER_USER') || 50);
+    return Number.isInteger(parsed) && parsed > 0 ? parsed : 50;
   }
 
   getAuthConfig() {

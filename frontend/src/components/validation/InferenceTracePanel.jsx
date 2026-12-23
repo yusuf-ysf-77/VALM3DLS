@@ -5,7 +5,7 @@ import { animate, stagger } from "animejs";
 import { useLanguage } from "@/lib/i18n/LanguageContext";
 
 export default function InferenceTracePanel({ traceLogs = [], sessionKey = "" }) {
-  const { lang, t, localizeTraceLog } = useLanguage();
+  const { t, localizeTraceLog } = useLanguage();
   const [tierFilter, setTierFilter] = useState("ALL");
   const tbodyRef = useRef(null);
 
@@ -45,9 +45,8 @@ export default function InferenceTracePanel({ traceLogs = [], sessionKey = "" })
               FC
             </span>
             <h2
-              key={`trace-h2-${lang}`}
               id="trace-log-heading"
-              data-text-slow-chars
+              data-text-reveal
               className="font-display text-2xl font-extrabold uppercase tracking-[0.03em] text-[#f7f7f1]"
             >
               {t.report.traceTitle}

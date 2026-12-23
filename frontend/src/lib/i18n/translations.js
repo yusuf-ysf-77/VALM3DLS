@@ -41,7 +41,7 @@ export const TRANSLATIONS = {
       guestTag: "MODE TAMU",
       signedInAs: "Masuk sebagai",
       activeAccount: "AKUN AKTIF",
-      quotaHint: "Rolling 10 sesi validasi terbaru",
+      quotaHint: "Rolling 50 sesi validasi terbaru",
       toggleMenu: "Buka menu navigasi",
     },
     loading: {
@@ -71,7 +71,7 @@ export const TRANSLATIONS = {
       tabLogin: "Masuk",
       tabRegister: "Daftar",
       subtitle:
-        "Masuk untuk menyimpan otomatis hingga 10 riwayat validasi terbaru Anda di PostgreSQL. Pengguna tamu tetap dapat memakai 100% fitur validasi tanpa menyimpan riwayat.",
+        "Masuk untuk menyimpan otomatis hingga 50 riwayat validasi terbaru Anda di PostgreSQL. Pengguna tamu tetap dapat memakai 100% fitur validasi tanpa menyimpan riwayat.",
       nameLabel: "Nama Lengkap",
       namePlaceholder: "Nama kreator 3D...",
       emailLabel: "Alamat Email",
@@ -246,10 +246,10 @@ export const TRANSLATIONS = {
       ],
       guestNoticeTitle: "MODE TAMU AKTIF",
       guestNoticeText:
-        "Seluruh fitur validasi 5 domain, Viewport 3D Blender, Trace Log, dan ekspor JSON/PDF berjalan 100% penuh. Hasil mode tamu tidak disimpan ke Riwayat — masuk akun jika ingin menyimpan hingga 10 riwayat terbaru.",
+        "Seluruh fitur validasi 5 domain, Viewport 3D Blender, Trace Log, dan ekspor JSON/PDF berjalan 100% penuh. Hasil mode tamu tidak disimpan ke Riwayat — masuk akun jika ingin menyimpan hingga 50 riwayat terbaru.",
       guestLoginCta: "Masuk untuk Simpan Riwayat",
       prunedToast:
-        "Batas 10 riwayat per akun tercapai: sesi paling lama otomatis digantikan oleh hasil validasi terbaru.",
+        "Batas 50 riwayat per akun tercapai: sesi paling lama otomatis digantikan oleh hasil validasi terbaru.",
       savedToast: "Hasil validasi tersimpan ke Riwayat PostgreSQL",
       analyzingBanner:
         "[WEB WORKER] Mengekstrak metrik nyata 5 domain & menjalankan 65 aturan Forward Chaining...",
@@ -481,16 +481,16 @@ export const TRANSLATIONS = {
       sector: "SECTOR // 03 · AUDIT LEDGER",
       title1: "RIWAYAT SESI",
       title2: "VALIDASI 3D",
-      archiveTag: "// ARSIP AKUN (MAKS 10)",
+      archiveTag: "// ARSIP AKUN (MAKS 50)",
       newValidation: "+ Validasi Baru",
-      distHeader: "DISTRIBUSI STATUS AUDIT // KUOTA ROLLING 10 SESI",
+      distHeader: "DISTRIBUSI STATUS AUDIT // KUOTA ROLLING 50 SESI",
       totalSessions: "Total Sesi",
       passLabel: "Layak (PASS)",
       warnLabel: "Bersyarat (WARN)",
       failLabel: "Tidak Layak (FAIL)",
       ratioLabel: "RASIO PASS / WARNING / FAIL",
       quotaBanner:
-        "Setiap akun menyimpan otomatis maksimal 10 riwayat validasi terbaru. Saat validasi ke-11 dilakukan, riwayat paling lama otomatis digantikan.",
+        "Setiap akun menyimpan otomatis maksimal 50 riwayat validasi terbaru. Saat validasi ke-51 dilakukan, riwayat paling lama otomatis digantikan.",
       searchPlaceholder: "Cari nama berkas atau ID sesi...",
       allRoutes: "Semua 4 Rute",
       colTime: "Waktu & ID",
@@ -503,12 +503,12 @@ export const TRANSLATIONS = {
       detailBtn: "Detail",
       loadingText: "MEMUAT RIWAYAT VALIDASI AKUN ANDA...",
       emptyAccount:
-        "Akun Anda belum memiliki riwayat validasi. Unggah model 3D di halaman Validasi untuk mulai merekam hingga 10 riwayat terbaru.",
+        "Akun Anda belum memiliki riwayat validasi. Unggah model 3D di halaman Validasi untuk mulai merekam hingga 50 riwayat terbaru.",
       emptyFilter: "Tidak ditemukan sesi validasi sesuai filter.",
       lockedEyebrow: "RIWAYAT TERKUNCI // KHUSUS PENGGUNA LOGIN",
       lockedTitle: "Masuk untuk Mengakses Riwayat Validasi",
       lockedDesc:
-        "Fitur Riwayat menyimpan otomatis hingga 10 hasil validasi 3D terbaru secara privat untuk setiap akun (Google atau Email). Pengguna tamu tetap dapat menggunakan seluruh fitur validasi pada halaman Workspace tanpa login.",
+        "Fitur Riwayat menyimpan otomatis hingga 50 hasil validasi 3D terbaru secara privat untuk setiap akun (Google atau Email). Pengguna tamu tetap dapat menggunakan seluruh fitur validasi pada halaman Workspace tanpa login.",
       lockedLoginBtn: "Login Sekarang",
       lockedBackValidate: "Kembali ke Validasi",
       detailBack: "RIWAYAT SESI",
@@ -642,7 +642,7 @@ export const TRANSLATIONS = {
       guestTag: "GUEST MODE",
       signedInAs: "Signed in as",
       activeAccount: "ACTIVE ACCOUNT",
-      quotaHint: "Rolling 10 most recent sessions",
+      quotaHint: "Rolling 50 most recent sessions",
       toggleMenu: "Toggle navigation menu",
     },
     loading: {
@@ -672,7 +672,7 @@ export const TRANSLATIONS = {
       tabLogin: "Sign In",
       tabRegister: "Sign Up",
       subtitle:
-        "Sign in to automatically store up to your 10 most recent validation reports in PostgreSQL. Guests can still use 100% of validation features without saving history.",
+        "Sign in to automatically store up to your 50 most recent validation reports in PostgreSQL. Guests can still use 100% of validation features without saving history.",
       nameLabel: "Full Name",
       namePlaceholder: "3D artist name...",
       emailLabel: "Email Address",
@@ -847,10 +847,10 @@ export const TRANSLATIONS = {
       ],
       guestNoticeTitle: "GUEST MODE ACTIVE",
       guestNoticeText:
-        "All 5-domain validation checks, Blender 3D Viewport, Trace Logs, and JSON/PDF exports work 100%. Guest results are not saved to History — sign in to save up to 10 recent sessions.",
+        "All 5-domain validation checks, Blender 3D Viewport, Trace Logs, and JSON/PDF exports work 100%. Guest results are not saved to History — sign in to save up to 50 recent sessions.",
       guestLoginCta: "Sign In to Save History",
       prunedToast:
-        "10-session account limit reached: your oldest history record was automatically replaced by this new result.",
+        "50-session account limit reached: your oldest history record was automatically replaced by this new result.",
       savedToast: "Validation session saved to PostgreSQL History",
       analyzingBanner:
         "[WEB WORKER] Extracting real 5-domain 3D metrics & executing 65 Forward Chaining rules...",
@@ -1082,16 +1082,16 @@ export const TRANSLATIONS = {
       sector: "SECTOR // 03 · AUDIT LEDGER",
       title1: "VALIDATION",
       title2: "HISTORY",
-      archiveTag: "// ACCOUNT ARCHIVE (MAX 10)",
+      archiveTag: "// ACCOUNT ARCHIVE (MAX 50)",
       newValidation: "+ New Validation",
-      distHeader: "AUDIT STATUS DISTRIBUTION // 10-SESSION ROLLING QUOTA",
+      distHeader: "AUDIT STATUS DISTRIBUTION // 50-SESSION ROLLING QUOTA",
       totalSessions: "Total Sessions",
       passLabel: "Ready (PASS)",
       warnLabel: "Conditional (WARN)",
       failLabel: "Failed (FAIL)",
       ratioLabel: "PASS / WARNING / FAIL RATIO",
       quotaBanner:
-        "Each account automatically stores up to its 10 most recent validations. On the 11th save, the oldest record is automatically replaced.",
+        "Each account automatically stores up to its 50 most recent validations. On the 51st save, the oldest record is automatically replaced.",
       searchPlaceholder: "Search file name or session ID...",
       allRoutes: "All 4 Routes",
       colTime: "Timestamp & ID",
@@ -1104,12 +1104,12 @@ export const TRANSLATIONS = {
       detailBtn: "Detail",
       loadingText: "LOADING YOUR ACCOUNT VALIDATION HISTORY...",
       emptyAccount:
-        "Your account has no saved validations yet. Upload a 3D model on the Validate page to record up to 10 recent sessions.",
+        "Your account has no saved validations yet. Upload a 3D model on the Validate page to record up to 50 recent sessions.",
       emptyFilter: "No validation sessions match your current filter.",
       lockedEyebrow: "HISTORY LOCKED // SIGNED-IN USERS ONLY",
       lockedTitle: "Sign In to Access Validation History",
       lockedDesc:
-        "Validation History privately stores up to your 10 most recent 3D validation reports per account (Google or Email). Guests can still use all validation features in the Workspace without signing in.",
+        "Validation History privately stores up to your 50 most recent 3D validation reports per account (Google or Email). Guests can still use all validation features in the Workspace without signing in.",
       lockedLoginBtn: "Sign In Now",
       lockedBackValidate: "Back to Validate",
       detailBack: "SESSION HISTORY",

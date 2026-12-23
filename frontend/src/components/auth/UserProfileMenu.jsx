@@ -19,8 +19,6 @@ export default function UserProfileMenu() {
   const {
     user,
     isAuthenticated,
-    historyCount,
-    historyLimit,
     openAuthModal,
     logout,
   } = useAuth();
@@ -59,8 +57,6 @@ export default function UserProfileMenu() {
 
   const initials = getInitials(user.name, user.email);
   const shortName = (user.name || user.email).split(" ")[0];
-  const limit = Math.max(1, historyLimit || 10);
-  const filledSlots = Math.min(limit, Math.max(0, historyCount || 0));
 
   return (
     <div ref={wrapRef} className="relative">
@@ -133,32 +129,6 @@ export default function UserProfileMenu() {
               </p>
               <p className="mt-0.5 truncate font-mono text-[10px] text-[#c9d0d6]">{user.email}</p>
             </div>
-          </div>
-
-          {/* 10-Segment Precision History Quota Meter */}
-          <div className="mx-4 mb-4 border border-[#c9d0d6]/16 bg-[#0a0a0a] p-3 font-mono">
-            <div className="flex items-center justify-between text-[10px]">
-              <span className="font-bold uppercase tracking-wider text-[#8b949e]">
-                {t.nav.quotaLabel}
-              </span>
-              <span className="font-extrabold text-[#c7ff2e]">
-                {filledSlots} / {limit}
-              </span>
-            </div>
-            <div
-              className="mt-2.5 grid gap-1"
-              style={{ gridTemplateColumns: `repeat(${Math.min(limit, 10)}, minmax(0, 1fr))` }}
-            >
-              {Array.from({ length: Math.min(limit, 10) }).map((_, i) => (
-                <span
-                  key={i}
-                  className={`h-2 transition-colors ${
-                    i < filledSlots ? "bg-[#c7ff2e]" : "bg-[#1b1e24]"
-                  }`}
-                />
-              ))}
-            </div>
-            <p className="mt-2 text-[9px] text-[#6f7780]">{t.nav.quotaHint}</p>
           </div>
 
           {/* Clean Action Footer */}

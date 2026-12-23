@@ -143,13 +143,9 @@ export default function RulesGuideView() {
         {/* ROW 1 — 3-Tone Industrial Dossier Guide Masthead */}
         <header
           data-scroll-reveal
-          data-scroll-stagger
           className="dossier-frame grid grid-cols-1 lg:grid-cols-12"
         >
-          <div
-            data-scroll-item
-            className="flex flex-row items-center justify-between border-b border-[#0a0a0a] bg-[#c7ff2e] p-5 text-[#0a0a0a] lg:col-span-2 lg:flex-col lg:items-start lg:border-b-0 lg:border-r"
-          >
+          <div className="flex flex-row items-center justify-between border-b border-[#0a0a0a] bg-[#c7ff2e] p-5 text-[#0a0a0a] lg:col-span-2 lg:flex-col lg:items-start lg:border-b-0 lg:border-r">
             <div>
               <span className="font-mono text-[10px] font-bold uppercase tracking-[0.16em]">
                 {t.rules.sector}
@@ -166,10 +162,7 @@ export default function RulesGuideView() {
             </div>
           </div>
 
-          <div
-            data-scroll-item
-            className="flex flex-col justify-between p-6 sm:p-7 lg:col-span-6"
-          >
+          <div className="flex flex-col justify-between p-6 sm:p-7 lg:col-span-6">
             <div className="flex items-center justify-between font-mono text-[10px] font-bold uppercase tracking-[0.18em] text-[#6f7780]">
               <span>{t.rules.eyebrow}</span>
               <CrosshairMark size={22} className="text-[#c7ff2e]" />
@@ -177,8 +170,7 @@ export default function RulesGuideView() {
 
             <div className="my-4">
               <h1
-                key={lang}
-                data-text-slow-chars
+                data-text-reveal
                 className="font-display text-5xl font-extrabold uppercase leading-[0.88] tracking-[-0.01em] text-[#f7f7f1] sm:text-6xl"
               >
                 <span className="block">{t.rules.title1}</span>
@@ -187,17 +179,14 @@ export default function RulesGuideView() {
             </div>
 
             <p
-              data-text-words
+              data-text-reveal
               className="border-t border-[#c9d0d6]/16 pt-3 text-xs leading-relaxed text-[#c9d0d6]"
             >
               {t.rules.lead}
             </p>
           </div>
 
-          <div
-            data-scroll-item
-            className="flex flex-col justify-between border-t border-[#c9d0d6]/20 bg-[#f7f7f1] p-6 text-[#0a0a0a] lg:col-span-4 lg:border-l lg:border-t-0"
-          >
+          <div className="flex flex-col justify-between border-t border-[#c9d0d6]/20 bg-[#f7f7f1] p-6 text-[#0a0a0a] lg:col-span-4 lg:border-l lg:border-t-0">
             <div className="flex items-center justify-between font-mono text-[10px] font-bold uppercase tracking-[0.16em]">
               <span>{t.rules.readOnly}</span>
               <CornerArrowMark size={22} className="text-[#0a0a0a]" />
@@ -249,8 +238,7 @@ export default function RulesGuideView() {
                 {t.rules.sec1Eyebrow}
               </p>
               <h2
-                key={`r1-${lang}`}
-                data-text-chars
+                data-text-reveal
                 className="font-display mt-1 text-3xl font-extrabold uppercase tracking-[0.02em] text-[#f7f7f1] sm:text-4xl"
               >
                 {t.rules.sec1Title}
@@ -298,8 +286,7 @@ export default function RulesGuideView() {
                 {t.rules.sec2Eyebrow}
               </p>
               <h2
-                key={`r2-${lang}`}
-                data-text-chars
+                data-text-reveal
                 className="font-display mt-1 text-3xl font-extrabold uppercase tracking-[0.02em] text-[#f7f7f1] sm:text-4xl"
               >
                 {t.rules.sec2Title}
@@ -373,8 +360,7 @@ export default function RulesGuideView() {
                   {t.rules.sec3Eyebrow}
                 </p>
                 <h2
-                  key={`r3-${lang}`}
-                  data-text-chars
+                  data-text-reveal
                   className="font-display mt-1 text-2xl font-extrabold uppercase text-[#f7f7f1]"
                 >
                   {t.rules.sec3Title}
@@ -430,8 +416,7 @@ export default function RulesGuideView() {
                   {t.rules.sec4Eyebrow}
                 </p>
                 <h2
-                  key={`r4-${lang}`}
-                  data-text-chars
+                  data-text-reveal
                   className="font-display mt-1 text-2xl font-extrabold uppercase text-[#f7f7f1]"
                 >
                   {t.rules.sec4Title}
@@ -554,8 +539,7 @@ export default function RulesGuideView() {
                   {t.rules.sec5Eyebrow}
                 </p>
                 <h2
-                  key={`r5-${lang}`}
-                  data-text-chars
+                  data-text-reveal
                   className="font-display text-2xl font-extrabold uppercase text-[#f7f7f1]"
                 >
                   {t.rules.sec5Title}
@@ -570,9 +554,12 @@ export default function RulesGuideView() {
               </Link>
             </div>
 
-            <div className="overflow-x-auto overflow-y-hidden">
+            <div
+              data-lenis-prevent
+              className="dossier-scroll h-145 overflow-auto"
+            >
               <table className="w-full min-w-205 border-collapse text-left text-xs">
-                <thead className="border-b border-[#c9d0d6]/20 bg-[#0a0a0a]/90 font-mono text-[10px] uppercase tracking-wider text-[#c7ff2e]">
+                <thead className="sticky top-0 z-10 border-b border-[#c9d0d6]/20 bg-[#0a0a0a] font-mono text-[10px] uppercase tracking-wider text-[#c7ff2e]">
                   <tr>
                     <th scope="col" className="px-5 py-3.5">{t.rules.colCode}</th>
                     <th scope="col" className="px-5 py-3.5">{t.rules.colCondition}</th>

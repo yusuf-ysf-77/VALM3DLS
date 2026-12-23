@@ -660,6 +660,7 @@ export function disposeSceneResources(st) {
   st.inspectionTargets = null;
   st.camAnim = null;
   st.meshByUuid?.clear?.();
+  st.boneByUuid?.clear?.();
   st.originalMaterials?.clear?.();
   st.originalMatProps?.clear?.();
 }

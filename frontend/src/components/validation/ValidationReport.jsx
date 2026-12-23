@@ -1,9 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import gsap from "gsap";
-import { ScrollTrigger } from "gsap/ScrollTrigger";
-import { animate, splitText, stagger } from "animejs";
+import { animate, stagger } from "animejs";
 import { exportSessionToJson } from "@/lib/exportJson";
 import {
   generateOverallSummaryParagraph,
@@ -15,16 +13,13 @@ import { ButtonArrow, CornerArrowMark, CrosshairMark, RouteArrowText } from "@/c
 import { useLanguage } from "@/lib/i18n/LanguageContext";
 import { useWorkspaceAnimations } from "@/lib/useWorkspaceAnimations";
 
-gsap.registerPlugin(ScrollTrigger);
-
 export function ValidationVerdictTower({ session }) {
   const { lang, t, domainLabels } = useLanguage();
   const [exportModalOpen, setExportModalOpen] = useState(false);
-  const verdictRef = useRef(null);
   const towerRef = useRef(null);
 
   // Active tower mounts AFTER the page-level entrance already ran (post-upload),
-  // so it drives its own 1-by-1 reveal for telemetry boxes, domain rows & export buttons.
+  // so it drives its own reveal for the tower frame & separated export buttons.
   useWorkspaceAnimations(towerRef, session?.id || "idle", lang, Boolean(session));
   const verdictMeta = useMemo(
     () => ({
@@ -77,55 +72,6 @@ export function ValidationVerdictTower({ session }) {
     };
   }, [defects]);
 
-  const sessionId = session?.id;
-  const overallStatus = session?.overallStatus;
-
-  useEffect(() => {
-    const el = verdictRef.current;
-    if (!el || !sessionId || !overallStatus || typeof window === "undefined") return undefined;
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return undefined;
-
-    let splitter = null;
-    let trigger = null;
-    try {
-      splitter = splitText(el, { chars: true });
-      if (splitter?.chars?.length) {
-        gsap.set(splitter.chars, { opacity: 0, y: 24 });
-        const playChars = () => {
-          animate(splitter.chars, {
-            opacity: [0, 1],
-            translateY: [24, 0],
-            duration: 920,
-            delay: stagger(72, { start: 160 }),
-            ease: "outExpo",
-          });
-        };
-        const rect = el.getBoundingClientRect();
-        if (rect.top < window.innerHeight * 0.99 && rect.bottom > 0) {
-          playChars();
-        } else {
-          trigger = ScrollTrigger.create({
-            trigger: el,
-            start: "top 97%",
-            once: true,
-            onEnter: playChars,
-          });
-        }
-      }
-    } catch {
-      // Safe fallback
-    }
-
-    return () => {
-      trigger?.kill?.();
-      try {
-        splitter?.revert?.();
-      } catch {
-        // Ignore
-      }
-    };
-  }, [sessionId, overallStatus]);
-
   const domainSummary = useMemo(() => {
     const coreDomains = ["GEOMETRY", "SCALE", "UV", "MATERIAL", "RIGGING"];
     return coreDomains.map((dom) => {
@@ -141,65 +87,69 @@ export function ValidationVerdictTower({ session }) {
   if (!session) {
     const standbyDomains = ["GEOMETRY", "SCALE", "UV", "MATERIAL", "RIGGING"];
     return (
-      <aside data-scroll-reveal className="dossier-frame flex h-full flex-col justify-between">
-        <div>
-          <div className="border-b border-[#0a0a0a] bg-[#17191d] p-5 text-[#f7f7f1]">
-            <div className="flex items-center justify-between font-mono text-[10px] font-bold uppercase tracking-[0.16em] text-[#c7ff2e]">
-              <span>{t.report.verdictEyebrow}</span>
-              <span>FC-65</span>
+      <aside
+        data-scroll-reveal
+        className="dossier-frame grid grid-cols-1 lg:grid-cols-12"
+      >
+        <div className="flex flex-col justify-between border-b border-[#c9d0d6]/16 lg:col-span-5 lg:border-b-0 lg:border-r">
+          <div>
+            <div className="border-b border-[#0a0a0a] bg-[#17191d] p-5 text-[#f7f7f1]">
+              <div className="flex items-center justify-between font-mono text-[10px] font-bold uppercase tracking-[0.16em] text-[#c7ff2e]">
+                <span>{t.report.verdictEyebrow}</span>
+                <span>FC-65</span>
+              </div>
+              <p
+                data-text-reveal
+                className="font-display mt-3 text-4xl font-extrabold uppercase leading-[0.92] text-[#f7f7f1]"
+              >
+                {t.validate.idleVerdictTitle}
+              </p>
             </div>
-            <p
-              key={`vt-idle-${lang}`}
-              data-text-slow-chars
-              className="font-display mt-3 text-4xl font-extrabold uppercase leading-[0.92] text-[#f7f7f1]"
-            >
-              {t.validate.idleVerdictTitle}
-            </p>
-          </div>
-          <div className="border-b border-[#c9d0d6]/16 bg-[#f7f7f1] p-5 text-[#0a0a0a]">
-            <p className="font-mono text-[10px] font-bold uppercase tracking-[0.16em] text-[#6f7780]">
-              {t.validate.idleMetricsHint}
-            </p>
-            <p className="mt-2 text-xs leading-[1.68] text-[#0a0a0a]">
-              {t.validate.idleVerdictDesc}
-            </p>
+            <div className="bg-[#f7f7f1] p-5 text-[#0a0a0a]">
+              <p className="font-mono text-[10px] font-bold uppercase tracking-[0.16em] text-[#6f7780]">
+                {t.validate.idleMetricsHint}
+              </p>
+              <p className="mt-2 text-xs leading-[1.68] text-[#0a0a0a]">
+                {t.validate.idleVerdictDesc}
+              </p>
+            </div>
           </div>
 
+          <div className="grid grid-cols-2 gap-px border-t border-[#c9d0d6]/16 bg-[#c9d0d6]/16 font-mono text-xs">
+            <div className="bg-[#111214] p-4">
+              <span className="block text-[9px] uppercase text-[#6f7780]">{t.report.triangles}</span>
+              <span className="font-display mt-1 block text-2xl font-extrabold text-[#6f7780]">—</span>
+            </div>
+            <div className="bg-[#111214] p-4">
+              <span className="block text-[9px] uppercase text-[#6f7780]">{t.report.critWarn}</span>
+              <span className="font-display mt-1 block text-2xl font-extrabold text-[#6f7780]">—</span>
+            </div>
+          </div>
+        </div>
+
+        <div className="flex flex-col justify-center px-5 py-4 font-mono text-[11px] sm:px-6 lg:col-span-7">
           <div
             data-inner-stagger
-            className="divide-y divide-[#c9d0d6]/10 px-5 py-2 font-mono text-[10px]"
+            className="divide-y divide-[#c9d0d6]/10"
           >
-            <div className="py-2 font-bold uppercase tracking-[0.14em] text-[#6f7780]">
+            <div className="pb-2.5 text-[10px] font-bold uppercase tracking-[0.14em] text-[#6f7780]">
               {lang === "en" ? "// 05 AUDIT DOMAINS STANDBY" : "// 05 DOMAIN AUDIT SIAGA"}
             </div>
             {standbyDomains.map((dom, i) => (
               <div
                 key={dom}
                 data-inner-item
-                className="flex items-center justify-between py-2"
+                className="flex items-center justify-between py-2.5"
               >
                 <span className="text-[#c9d0d6]">
-                  <span className="mr-2 text-[#6f7780]">0{i + 1}</span>
+                  <span className="mr-2.5 text-[#6f7780]">0{i + 1}</span>
                   {domainLabels[dom] || dom}
                 </span>
-                <span className="border border-[#c9d0d6]/20 bg-[#17191d] px-2 py-0.5 text-[9px] font-bold text-[#6f7780]">
+                <span className="border border-[#c9d0d6]/20 bg-[#17191d] px-2.5 py-0.5 text-[9px] font-bold text-[#6f7780]">
                   STANDBY
                 </span>
               </div>
             ))}
-          </div>
-        </div>
-        <div
-          data-inner-stagger
-          className="grid grid-cols-2 gap-px border-t border-[#c9d0d6]/16 bg-[#c9d0d6]/16 font-mono text-xs"
-        >
-          <div data-inner-item className="bg-[#111214] p-4">
-            <span className="block text-[9px] uppercase text-[#6f7780]">{t.report.triangles}</span>
-            <span className="font-display mt-1 block text-2xl font-extrabold text-[#6f7780]">—</span>
-          </div>
-          <div data-inner-item className="bg-[#111214] p-4">
-            <span className="block text-[9px] uppercase text-[#6f7780]">{t.report.critWarn}</span>
-            <span className="font-display mt-1 block text-2xl font-extrabold text-[#6f7780]">—</span>
           </div>
         </div>
       </aside>
@@ -215,52 +165,81 @@ export function ValidationVerdictTower({ session }) {
         ref={towerRef}
         data-anim-scope
         data-scroll-reveal
-        className="dossier-frame flex h-full flex-col justify-between"
+        className="dossier-frame grid grid-cols-1 lg:grid-cols-12"
       >
-        <div>
-          {/* High-Contrast Dossier Verdict Header */}
-          <div className={`border-b border-[#0a0a0a] p-5 ${verdictStyle.block}`}>
-            <div className="flex items-center justify-between font-mono text-[10px] font-bold uppercase tracking-[0.16em] opacity-90">
-              <span>{t.report.verdictEyebrow}</span>
-              <span className="inline-flex items-center gap-2">
-                <span>{session.fastMode ? "FAST MODE" : "FC-65"}</span>
-                <CornerArrowMark size={18} />
-              </span>
-            </div>
+        {/* Left 5-Col Verdict Header + Executive Summary + Export Controls */}
+        <div className="flex flex-col justify-between border-b border-[#c9d0d6]/16 lg:col-span-5 lg:border-b-0 lg:border-r">
+          <div>
+            {/* High-Contrast Dossier Verdict Header */}
+            <div className={`border-b border-[#0a0a0a] p-5 ${verdictStyle.block}`}>
+              <div className="flex items-center justify-between font-mono text-[10px] font-bold uppercase tracking-[0.16em] opacity-90">
+                <span>{t.report.verdictEyebrow}</span>
+                <span className="inline-flex items-center gap-2">
+                  <span>{session.fastMode ? "FAST MODE" : "FC-65"}</span>
+                  <CornerArrowMark size={18} />
+                </span>
+              </div>
 
-            <div className="mt-3 flex items-baseline justify-between gap-2">
-              <p
-                ref={verdictRef}
-                key={`${session.id}-${session.overallStatus}`}
-                className="font-display text-5xl font-extrabold uppercase leading-[0.88] tracking-[0.02em]"
-              >
-                {verdictStyle.short}
+              <div className="mt-3 flex items-baseline justify-between gap-2">
+                <p
+                  data-text-reveal
+                  className="font-display text-5xl font-extrabold uppercase leading-[0.88] tracking-[0.02em]"
+                >
+                  {verdictStyle.short}
+                </p>
+                <span className="font-mono text-[11px] font-bold uppercase tracking-wider">
+                  {verdictStyle.label}
+                </span>
+              </div>
+
+              <p className="mt-3 truncate border-t border-current/25 pt-2.5 font-mono text-[11px] font-semibold">
+                {session.fileName} · {session.fileFormat} ({session.fileSizeMb} MB)
               </p>
-              <span className="font-mono text-[11px] font-bold uppercase tracking-wider">
-                {verdictStyle.label}
-              </span>
             </div>
 
-            <p className="mt-3 truncate border-t border-current/25 pt-2.5 font-mono text-[11px] font-semibold">
-              {session.fileName} · {session.fileFormat} ({session.fileSizeMb} MB)
-            </p>
+            {/* Crisp Alabaster Executive Summary */}
+            <div className="bg-[#f7f7f1] p-5 text-[#0a0a0a]">
+              <div className={`border-l-4 pl-3.5 ${verdictStyle.border}`}>
+                <p className="font-mono text-[10px] font-bold uppercase tracking-[0.16em] text-[#6f7780]">
+                  {t.report.summaryTitle}
+                </p>
+                <p className="mt-2 text-xs leading-[1.68] text-[#0a0a0a]">
+                  {overallSummaryParagraph}
+                </p>
+              </div>
+            </div>
           </div>
 
-          {/* Crisp Alabaster Executive Summary */}
-          <div className="border-b border-[#c9d0d6]/16 bg-[#f7f7f1] p-5 text-[#0a0a0a]">
-            <div className={`border-l-4 pl-3.5 ${verdictStyle.border}`}>
-              <p className="font-mono text-[10px] font-bold uppercase tracking-[0.16em] text-[#6f7780]">
-                {t.report.summaryTitle}
-              </p>
-              <p className="mt-2 text-xs leading-[1.68] text-[#0a0a0a]">
-                {overallSummaryParagraph}
-              </p>
-            </div>
+          {/* Export Controls */}
+          <div
+            data-inner-stagger
+            className="grid grid-cols-2 gap-2 border-t border-[#c9d0d6]/16 bg-[#17191d]/75 p-4 backdrop-blur-md"
+          >
+            <button
+              type="button"
+              data-inner-item
+              onClick={() => exportSessionToJson(session, lang)}
+              className="btn-tactile btn-outline px-3 py-2.5 font-display text-sm font-bold uppercase tracking-widest"
+            >
+              {t.report.exportJson}
+            </button>
+            <button
+              type="button"
+              data-inner-item
+              onClick={() => setExportModalOpen(true)}
+              className="btn-tactile btn-lime px-3 py-2.5 font-display text-sm font-extrabold uppercase tracking-widest"
+            >
+              <span>{t.report.exportPdf}</span>
+              <ButtonArrow size={17} />
+            </button>
           </div>
+        </div>
 
-          {/* 2×2 Telemetry Grid */}
-          <div data-inner-stagger className="grid grid-cols-2 gap-px bg-[#c9d0d6]/16 font-mono">
-            <div data-inner-item className="bg-[#111214]/75 p-3.5 backdrop-blur-sm">
+        {/* Right 7-Col Telemetry Strip + Severity Bar + 5-Domain Audit Matrix */}
+        <div className="flex flex-col justify-between lg:col-span-7">
+          {/* 4-Column Flush Telemetry Strip (follows outer frame cleanly) */}
+          <div className="grid grid-cols-2 gap-px border-b border-[#c9d0d6]/16 bg-[#c9d0d6]/16 font-mono sm:grid-cols-4">
+            <div className="bg-[#111214]/75 p-4 backdrop-blur-sm">
               <span className="block text-[9px] font-bold uppercase tracking-wider text-[#6f7780]">
                 {t.report.triangles}
               </span>
@@ -268,7 +247,7 @@ export function ValidationVerdictTower({ session }) {
                 {session.triangleCount?.toLocaleString(locale)}
               </span>
             </div>
-            <div data-inner-item className="bg-[#111214]/75 p-3.5 backdrop-blur-sm">
+            <div className="bg-[#111214]/75 p-4 backdrop-blur-sm">
               <span className="block text-[9px] font-bold uppercase tracking-wider text-[#6f7780]">
                 {t.report.critWarn}
               </span>
@@ -278,7 +257,7 @@ export function ValidationVerdictTower({ session }) {
                 <span className="text-[#fcd34d]">{counts.warning}W</span>
               </span>
             </div>
-            <div data-inner-item className="bg-[#111214]/75 p-3.5 backdrop-blur-sm">
+            <div className="bg-[#111214]/75 p-4 backdrop-blur-sm">
               <span className="block text-[9px] font-bold uppercase tracking-wider text-[#6f7780]">
                 {t.report.fcCycles}
               </span>
@@ -286,7 +265,7 @@ export function ValidationVerdictTower({ session }) {
                 {traceLogs.length} STEP
               </span>
             </div>
-            <div data-inner-item className="bg-[#111214]/75 p-3.5 backdrop-blur-sm">
+            <div className="bg-[#111214]/75 p-4 backdrop-blur-sm">
               <span className="block text-[9px] font-bold uppercase tracking-wider text-[#6f7780]">
                 {t.report.duration}
               </span>
@@ -297,7 +276,7 @@ export function ValidationVerdictTower({ session }) {
           </div>
 
           {/* Severity Distribution Bar + Legend */}
-          <div className="border-t border-[#c9d0d6]/14 px-5 py-3.5">
+          <div className="border-b border-[#c9d0d6]/14 px-5 py-3.5 sm:px-6">
             <div className="mb-2 flex items-center justify-between font-mono text-[10px] font-bold uppercase tracking-wider">
               <span className="text-[#ef4444]">
                 {t.report.filterCrit}: {counts.critical}
@@ -328,9 +307,9 @@ export function ValidationVerdictTower({ session }) {
             </div>
           </div>
 
-          {/* 5-Domain Health Audit Matrix (fills lower tower cleanly with real telemetry) */}
-          <div className="border-t border-[#c9d0d6]/14 px-5 py-3 font-mono text-[10px]">
-            <div className="mb-2 flex items-center justify-between font-bold uppercase tracking-[0.14em] text-[#6f7780]">
+          {/* 5-Domain Health Audit Matrix (borderless rows stagger 1-by-1) */}
+          <div className="flex-1 px-5 py-4 font-mono text-[11px] sm:px-6">
+            <div className="mb-2 flex items-center justify-between text-[10px] font-bold uppercase tracking-[0.14em] text-[#6f7780]">
               <span>{lang === "en" ? "// 5-DOMAIN AUDIT STATUS" : "// STATUS AUDIT 5 DOMAIN"}</span>
               <span className="text-[#c7ff2e]">
                 <RouteArrowText
@@ -359,13 +338,13 @@ export function ValidationVerdictTower({ session }) {
                   <div
                     key={item.dom}
                     data-inner-item
-                    className="flex items-center justify-between gap-2 py-2"
+                    className="flex items-center justify-between gap-2 py-2.5"
                   >
                     <span className="truncate text-[#c9d0d6]">
                       {domainLabels[item.dom] || item.dom}
                     </span>
                     <span
-                      className={`shrink-0 border px-2 py-0.5 text-[9px] font-bold tracking-wider ${badgeClass}`}
+                      className={`shrink-0 border px-2.5 py-0.5 text-[9px] font-bold tracking-wider ${badgeClass}`}
                     >
                       {badgeText}
                     </span>
@@ -374,30 +353,6 @@ export function ValidationVerdictTower({ session }) {
               })}
             </div>
           </div>
-        </div>
-
-        {/* Flush Export Controls */}
-        <div
-          data-inner-stagger
-          className="grid grid-cols-2 gap-2 border-t border-[#c9d0d6]/16 bg-[#17191d]/75 p-4 backdrop-blur-md"
-        >
-          <button
-            type="button"
-            data-inner-item
-            onClick={() => exportSessionToJson(session, lang)}
-            className="btn-tactile btn-outline px-3 py-2.5 font-display text-sm font-bold uppercase tracking-widest"
-          >
-            {t.report.exportJson}
-          </button>
-          <button
-            type="button"
-            data-inner-item
-            onClick={() => setExportModalOpen(true)}
-            className="btn-tactile btn-lime px-3 py-2.5 font-display text-sm font-extrabold uppercase tracking-widest"
-          >
-            <span>{t.report.exportPdf}</span>
-            <ButtonArrow size={17} />
-          </button>
         </div>
       </aside>
 
@@ -424,9 +379,7 @@ export default function ValidationReport({
   const [severityFilter, setSeverityFilter] = useState("ALL");
   const [exportModalOpen, setExportModalOpen] = useState(false);
 
-  const verdictRef = useRef(null);
   const defectListRef = useRef(null);
-  const metricsGridRef = useRef(null);
   const headRef = useRef(null);
   const bodyRef = useRef(null);
 
@@ -502,37 +455,6 @@ export default function ValidationReport({
   }, [defects, domainFilter, severityFilter]);
 
   const sessionId = session?.id;
-  const overallStatus = session?.overallStatus;
-
-  useEffect(() => {
-    if (hideTopSummary) return undefined;
-    const el = verdictRef.current;
-    if (!el || !sessionId || !overallStatus || typeof window === "undefined") return undefined;
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return undefined;
-
-    let splitter = null;
-    try {
-      splitter = splitText(el, { chars: true });
-      if (splitter?.chars?.length) {
-        animate(splitter.chars, {
-          opacity: [0, 1],
-          translateY: [24, 0],
-          duration: 820,
-          delay: stagger(65, { start: 120 }),
-          ease: "outExpo",
-        });
-      }
-    } catch {
-      // Safe fallback
-    }
-    return () => {
-      try {
-        splitter?.revert?.();
-      } catch {
-        // Ignore
-      }
-    };
-  }, [sessionId, overallStatus, hideTopSummary]);
 
   useEffect(() => {
     const list = defectListRef.current;
@@ -548,27 +470,6 @@ export default function ValidationReport({
       ease: "outExpo",
     });
   }, [sessionId, domainFilter, severityFilter, activeTab]);
-
-  useEffect(() => {
-    const grid = metricsGridRef.current;
-    if (!grid || typeof window === "undefined") return;
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    const cells = grid.querySelectorAll("[data-metric-cell]");
-    if (!cells.length) return;
-    animate(cells, {
-      opacity: [0, 1],
-      translateY: [16, 0],
-      scale: [0.97, 1],
-      duration: 540,
-      delay: stagger(45),
-      ease: "outExpo",
-      onComplete: () => {
-        cells.forEach((c) => {
-          c.style.transform = "";
-        });
-      },
-    });
-  }, [sessionId, activeTab]);
 
   if (!session) return null;
 
@@ -588,11 +489,9 @@ export default function ValidationReport({
       {!hideTopSummary && (
         <section
           data-scroll-reveal
-          data-scroll-stagger
           className="dossier-frame grid grid-cols-1 lg:grid-cols-12"
         >
           <div
-            data-scroll-item
             className={`flex flex-col justify-between border-b border-[#0a0a0a] p-6 lg:col-span-4 lg:border-b-0 lg:border-r ${verdictStyle.block}`}
           >
             <div>
@@ -601,8 +500,7 @@ export default function ValidationReport({
                 <CornerArrowMark size={20} />
               </div>
               <p
-                ref={verdictRef}
-                key={`${session.id}-${session.overallStatus}`}
+                data-text-reveal
                 className="font-display mt-3 text-6xl font-extrabold uppercase leading-[0.88] tracking-[0.02em]"
               >
                 {verdictStyle.short}
@@ -622,7 +520,7 @@ export default function ValidationReport({
             </div>
           </div>
 
-          <div data-scroll-item className="flex flex-col justify-between p-6 lg:col-span-8">
+          <div className="flex flex-col justify-between p-6 lg:col-span-8">
             <div className="flex flex-wrap items-start justify-between gap-4 border-b border-[#c9d0d6]/16 pb-5">
               <div className={`min-w-0 flex-1 border-l-4 pl-4 ${verdictStyle.border}`}>
                 <p className="font-mono text-[10px] font-bold uppercase tracking-[0.18em] text-[#c7ff2e]">
@@ -750,8 +648,7 @@ export default function ValidationReport({
                 {t.report.sectionEyebrow}
               </p>
               <h2
-                key={`rep-h2-${lang}`}
-                data-text-slow-chars
+                data-text-reveal
                 className="font-display mt-1 text-2xl font-extrabold uppercase tracking-[0.02em] text-[#f7f7f1] sm:text-3xl"
               >
                 {t.report.sectionTitle}
@@ -942,18 +839,14 @@ export default function ValidationReport({
               {t.report.metricsEyebrow}
             </p>
             <h2
-              key={`met-h2-${lang}`}
-              data-text-slow-chars
+              data-text-reveal
               className="font-display mt-1 text-2xl font-extrabold uppercase text-[#f7f7f1]"
             >
               {t.report.metricsTitle}
             </h2>
           </div>
 
-          <dl
-            ref={metricsGridRef}
-            className="mt-5 grid grid-cols-2 gap-px border border-[#c9d0d6]/18 bg-[#c9d0d6]/16 font-mono text-xs sm:grid-cols-3 lg:grid-cols-5"
-          >
+          <dl className="mt-5 grid grid-cols-2 gap-px border border-[#c9d0d6]/18 bg-[#c9d0d6]/16 font-mono text-xs sm:grid-cols-3 lg:grid-cols-5">
             {[
               ["Mesh Count", metrics.mesh_count ?? 0],
               ["Vertex Count", (metrics.vertex_count ?? 0).toLocaleString(locale)],
@@ -972,7 +865,7 @@ export default function ValidationReport({
                 `${metrics.detected_normal_convention || "-"} · ${metrics.is_rigged ? "Rigged" : "Static"}`,
               ],
             ].map(([label, val]) => (
-              <div key={label} data-metric-cell className="bg-[#111214] p-4 hover:bg-[#17191d]">
+              <div key={label} className="bg-[#111214] p-4 hover:bg-[#17191d]">
                 <dt className="text-[9px] font-bold uppercase tracking-wider text-[#6f7780]">
                   {label}
                 </dt>

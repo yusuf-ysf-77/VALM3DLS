@@ -90,31 +90,31 @@ export default function AssetDropzone({ uploadedFile, onFileAccepted }) {
     <section
       aria-labelledby="dropzone-heading"
       data-scroll-reveal
-      className="dossier-frame flex h-full flex-col"
+      className="dossier-frame flex h-full flex-col border-[#c7ff2e]/35 shadow-[0_0_40px_rgba(199,255,46,0.06)]"
     >
-      {/* Dossier Header Strip */}
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#c9d0d6]/16 bg-[#17191d]/72 px-5 py-3.5 backdrop-blur-md">
+      {/* Highlighted Full-Width Dossier Header Strip */}
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#c7ff2e]/25 bg-[#17191d]/85 px-5 py-3.5 backdrop-blur-md sm:px-6">
         <div className="flex items-center gap-2.5">
-          <span className="inline-flex h-6 w-6 items-center justify-center bg-[#f7f7f1] font-mono text-[11px] font-bold text-[#0a0a0a]">
+          <span className="inline-flex h-6 w-6 items-center justify-center bg-[#c7ff2e] font-mono text-[11px] font-extrabold text-[#0a0a0a]">
             02
           </span>
           <h2
             id="dropzone-heading"
-            className="font-display text-lg font-extrabold uppercase tracking-[0.06em] text-[#f7f7f1]"
+            className="font-display text-lg font-extrabold uppercase tracking-[0.06em] text-[#f7f7f1] sm:text-xl"
           >
             {t.validate.dropzoneHeader}
           </h2>
         </div>
-        <span className="font-mono text-[10px] font-bold uppercase tracking-[0.12em] text-[#6f7780]">
+        <span className="border border-[#c7ff2e]/30 bg-[#c7ff2e]/10 px-2.5 py-1 font-mono text-[10px] font-bold uppercase tracking-[0.14em] text-[#c7ff2e]">
           {t.validate.dropzoneLimit}
         </span>
       </div>
 
-        <div
-          data-inner-stagger
-          className="flex flex-1 flex-col justify-between p-5"
-        >
-        {/* Industrial Drafting Dropzone */}
+      <div
+        data-inner-stagger
+        className="flex flex-1 flex-col justify-between p-5 sm:p-6"
+      >
+        {/* Full-Width Spotlight Industrial Drafting Dropzone */}
         <input
           ref={inputRef}
           type="file"
@@ -140,21 +140,21 @@ export default function AssetDropzone({ uploadedFile, onFileAccepted }) {
           }}
           onDragLeave={() => setDragging(false)}
           onDrop={handleDrop}
-          className={`group relative flex cursor-pointer flex-col justify-between gap-4 border border-dashed p-5 text-left backdrop-blur-sm transition-all duration-300 ease-out focus:outline-none focus-visible:ring-2 focus-visible:ring-[#c7ff2e] sm:flex-row sm:items-center ${
+          className={`group relative flex w-full cursor-pointer flex-col justify-between gap-6 border-2 border-dashed p-6 text-left backdrop-blur-sm transition-all duration-300 ease-out focus:outline-none focus-visible:ring-2 focus-visible:ring-[#c7ff2e] sm:flex-row sm:items-center sm:px-8 sm:py-9 ${
             dragging
-              ? "border-[#c7ff2e] bg-[#c7ff2e]/14 shadow-[inset_0_0_0_1px_rgba(199,255,46,0.32),0_0_24px_rgba(199,255,46,0.12)]"
-              : "border-[#c9d0d6]/35 bg-[#0a0a0a]/62 hover:border-[#c7ff2e] hover:bg-[#171c12]/80 hover:shadow-[inset_0_0_0_1px_rgba(199,255,46,0.22),0_0_22px_rgba(199,255,46,0.08)]"
+              ? "border-[#c7ff2e] bg-[#c7ff2e]/16 shadow-[inset_0_0_0_1px_rgba(199,255,46,0.42),0_0_32px_rgba(199,255,46,0.18)]"
+              : "border-[#c7ff2e]/55 bg-linear-to-r from-[#c7ff2e]/8 via-[#10130f]/82 to-[#0a0a0a]/72 shadow-[inset_0_0_36px_rgba(199,255,46,0.06)] hover:border-[#c7ff2e] hover:from-[#c7ff2e]/14 hover:via-[#161c11]/88 hover:to-[#11150e]/82 hover:shadow-[inset_0_0_0_1px_rgba(199,255,46,0.28),0_0_28px_rgba(199,255,46,0.14)]"
           }`}
         >
-          <div className="flex items-center gap-4">
-            <span className="flex h-12 w-12 shrink-0 items-center justify-center bg-[#c7ff2e] text-[#0a0a0a]">
+          <div className="flex min-w-0 flex-1 items-center gap-5">
+            <span className="flex h-14 w-14 shrink-0 items-center justify-center bg-[#c7ff2e] text-[#0a0a0a] shadow-[0_0_20px_rgba(199,255,46,0.28)] transition-transform duration-300 group-hover:scale-105">
               <svg
-                width="20"
-                height="20"
+                width="24"
+                height="24"
                 viewBox="0 0 24 24"
                 fill="none"
                 stroke="currentColor"
-                strokeWidth="2.1"
+                strokeWidth="2.2"
                 aria-hidden="true"
               >
                 <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
@@ -163,13 +163,13 @@ export default function AssetDropzone({ uploadedFile, onFileAccepted }) {
               </svg>
             </span>
 
-            <div className="min-w-0">
-              <p className="font-display break-all text-xl font-extrabold uppercase leading-tight tracking-[0.02em] text-[#f7f7f1] transition-colors duration-200 group-hover:text-[#c7ff2e]">
+            <div className="min-w-0 flex-1">
+              <p className="font-display break-all text-2xl font-extrabold uppercase leading-tight tracking-[0.02em] text-[#c7ff2e] transition-colors duration-200 group-hover:text-[#dbff6e] sm:text-3xl">
                 {uploadedFile
                   ? `${t.validate.dropActivePrefix} ${uploadedFile.name}`
                   : t.validate.dropPrompt}
               </p>
-              <p className="mt-1 text-xs leading-relaxed text-[#c9d0d6]">
+              <p className="mt-1.5 text-xs leading-relaxed text-[#f7f7f1]/85 sm:text-sm">
                 {t.validate.dropHelpPre}{" "}
                 <span className="font-mono font-bold text-[#c7ff2e]">.glb .gltf .fbx .obj</span>.{" "}
                 {t.validate.dropHelpMid} (
@@ -180,10 +180,10 @@ export default function AssetDropzone({ uploadedFile, onFileAccepted }) {
             </div>
           </div>
 
-          <span className="inline-flex shrink-0 items-center justify-center gap-2 border border-[#c7ff2e] bg-[#c7ff2e] px-4 py-2.5 text-center font-display text-sm font-extrabold uppercase tracking-[0.12em] text-[#0a0a0a] transition-all duration-200 ease-out group-hover:-translate-y-0.5 group-hover:border-[#dbff6e] group-hover:bg-[#dbff6e] group-hover:shadow-[0_6px_18px_rgba(199,255,46,0.24)] group-active:translate-y-0 group-active:scale-[0.98]">
+          <span className="inline-flex shrink-0 items-center justify-center gap-2.5 border border-[#c7ff2e] bg-[#c7ff2e] px-6 py-3.5 text-center font-display text-base font-extrabold uppercase tracking-[0.14em] text-[#0a0a0a] shadow-[0_8px_24px_rgba(199,255,46,0.2)] transition-all duration-200 ease-out group-hover:-translate-y-0.5 group-hover:border-[#dbff6e] group-hover:bg-[#dbff6e] group-hover:shadow-[0_10px_28px_rgba(199,255,46,0.34)] group-active:translate-y-0 group-active:scale-[0.98]">
             <span>{t.validate.chooseFile}</span>
             <ButtonArrow
-              size={17}
+              size={18}
               className="inline-block shrink-0 transition-transform duration-200 ease-out group-hover:translate-x-1"
             />
           </span>
@@ -211,12 +211,12 @@ export default function AssetDropzone({ uploadedFile, onFileAccepted }) {
             <span>{t.validate.guideHeading}</span>
             <CrosshairMark size={18} className="text-[#c7ff2e]" />
           </div>
-          <ol data-inner-stagger className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+          <ol data-inner-stagger className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
             {t.validate.guideSteps.map((step) => (
               <li
                 key={step.num}
                 data-inner-item
-                className="flex items-start gap-3 border border-[#c9d0d6]/16 bg-[#14161a]/82 p-3 text-left"
+                className="flex items-start gap-3 border border-[#c9d0d6]/16 bg-[#14161a]/82 p-3.5 text-left"
               >
                 <span className="mt-0.5 inline-flex h-6 w-7 shrink-0 items-center justify-center bg-[#c7ff2e] font-mono text-[10px] font-extrabold text-[#0a0a0a]">
                   {step.num}

@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef } from "react";
 import Image from "next/image";
 import { createPortal } from "react-dom";
-import { animate, splitText, stagger } from "animejs";
+import { animate } from "animejs";
 import { useLenisControl } from "@/components/common/SmoothScrollProvider";
 import { exportSessionToJson } from "@/lib/exportJson";
 import { exportSessionToPdf } from "@/lib/exportPdf";
@@ -67,7 +67,6 @@ export default function ExportPreviewModal({ session, open, onClose }) {
     window.addEventListener("wheel", preventBgWheel, { passive: false });
     window.addEventListener("keydown", onKeyDown);
 
-    let titleSplitter = null;
     if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
       if (backdropRef.current) {
         animate(backdropRef.current, { opacity: [0, 1], duration: 300, ease: "outQuad" });
@@ -82,29 +81,17 @@ export default function ExportPreviewModal({ session, open, onClose }) {
         });
       }
       if (titleRef.current) {
-        try {
-          titleSplitter = splitText(titleRef.current, { chars: true });
-          if (titleSplitter?.chars?.length) {
-            animate(titleSplitter.chars, {
-              opacity: [0, 1],
-              translateY: [18, 0],
-              duration: 760,
-              delay: stagger(32, { start: 120 }),
-              ease: "outExpo",
-            });
-          }
-        } catch {
-          // Safe fallback
-        }
+        animate(titleRef.current, {
+          opacity: [0, 1],
+          translateY: [14, 0],
+          duration: 520,
+          delay: 110,
+          ease: "outExpo",
+        });
       }
     }
 
     return () => {
-      try {
-        titleSplitter?.revert?.();
-      } catch {
-        // Ignore
-      }
       window.removeEventListener("wheel", preventBgWheel);
       window.removeEventListener("keydown", onKeyDown);
       startLenis();

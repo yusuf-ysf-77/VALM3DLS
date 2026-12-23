@@ -849,13 +849,13 @@ function finalizeSceneFacts(scene, fileFormat, fileSizeMb, profileCode) {
     const pos = m.positions || [];
     const vCount = Math.floor(pos.length / 3);
     const worldMat = m.worldMatrix || mat4Identity();
+    const triCount = m.indices ? Math.floor(m.indices.length / 3) : Math.floor(vCount / 3);
     const hasNormals = Boolean(
       m.normals &&
         m.normals.length >= 3 &&
         vCount > 0 &&
         (m.normalIndices ? m.normalIndices.length >= triCount * 3 : m.normals.length >= vCount * 3)
     );
-    const triCount = m.indices ? Math.floor(m.indices.length / 3) : Math.floor(vCount / 3);
 
     if (triCount > 0 && !hasNormals) {
       missingVertexNormals = true;

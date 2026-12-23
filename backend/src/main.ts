@@ -12,17 +12,12 @@ async function bootstrap() {
   const port = Number(configService.get<string>('PORT') || 4000);
   const frontendOrigin =
     configService.get<string>('FRONTEND_ORIGIN') || 'http://localhost:3000';
-  const adminOrigin =
-    configService.get<string>('ADMIN_ORIGIN') || 'http://localhost:3001';
 
   const allowedOrigins = Array.from(
     new Set([
       frontendOrigin.trim().replace(/\/+$/, ''),
-      adminOrigin.trim().replace(/\/+$/, ''),
       'http://localhost:3000',
       'http://127.0.0.1:3000',
-      'http://localhost:3001',
-      'http://127.0.0.1:3001',
     ]),
   );
 
@@ -62,7 +57,7 @@ async function bootstrap() {
 
   await app.listen(port);
   console.log(
-    `[VALMEDLS Backend] RESTful API berjalan di http://localhost:${port}/api (User: ${frontendOrigin}, Admin: ${adminOrigin})`,
+    `[VALMEDLS Backend] RESTful API berjalan di http://localhost:${port}/api (Origin Web User: ${frontendOrigin})`,
   );
 }
 

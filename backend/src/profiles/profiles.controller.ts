@@ -1,6 +1,4 @@
-import { Body, Controller, Get, Param, Patch, UseGuards } from '@nestjs/common';
-import { AdminOriginGuard } from '../auth/admin-origin.guard';
-import { UpdateProfileDto } from './dto/update-profile.dto';
+import { Controller, Get } from '@nestjs/common';
 import { ProfilesService } from './profiles.service';
 
 @Controller('profiles')
@@ -10,11 +8,5 @@ export class ProfilesController {
   @Get()
   findAll() {
     return this.profilesService.findAll();
-  }
-
-  @Patch(':id')
-  @UseGuards(AdminOriginGuard)
-  update(@Param('id') id: string, @Body() dto: UpdateProfileDto) {
-    return this.profilesService.update(id, dto);
   }
 }

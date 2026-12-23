@@ -21,7 +21,7 @@ const AuthContext = createContext({
   accessToken: null,
   isAuthenticated: false,
   historyCount: 0,
-  historyLimit: 10,
+  historyLimit: 50,
   authModalOpen: false,
   authModalTab: "login",
   openAuthModal: () => {},
@@ -37,7 +37,7 @@ const AuthContext = createContext({
 export function AuthProvider({ children }) {
   const storedAuth = useStoredUserAuth();
   const [historyCount, setHistoryCount] = useState(0);
-  const [historyLimit, setHistoryLimit] = useState(10);
+  const [historyLimit, setHistoryLimit] = useState(50);
   const [authModalOpen, setAuthModalOpen] = useState(false);
   const [authModalTab, setAuthModalTab] = useState("login");
 
@@ -53,7 +53,7 @@ export function AuthProvider({ children }) {
       if (res?.user) {
         saveUserAuth({ accessToken: activeToken, user: res.user });
         setHistoryCount(Number(res.historyCount || 0));
-        setHistoryLimit(Number(res.historyLimit || 10));
+        setHistoryLimit(Number(res.historyLimit || 50));
         return res;
       }
     } catch (err) {
@@ -75,7 +75,7 @@ export function AuthProvider({ children }) {
         if (cancelled) return;
         if (res?.user) {
           setHistoryCount(Number(res.historyCount || 0));
-          setHistoryLimit(Number(res.historyLimit || 10));
+          setHistoryLimit(Number(res.historyLimit || 50));
         }
       } catch (err) {
         if (cancelled) return;
@@ -108,7 +108,7 @@ export function AuthProvider({ children }) {
       const me = await fetchAuthMeApi(res.accessToken);
       if (me) {
         setHistoryCount(Number(me.historyCount || 0));
-        setHistoryLimit(Number(me.historyLimit || 10));
+        setHistoryLimit(Number(me.historyLimit || 50));
       }
     } catch {
       // ignore secondary stat failure
@@ -132,7 +132,7 @@ export function AuthProvider({ children }) {
       const me = await fetchAuthMeApi(res.accessToken);
       if (me) {
         setHistoryCount(Number(me.historyCount || 0));
-        setHistoryLimit(Number(me.historyLimit || 10));
+        setHistoryLimit(Number(me.historyLimit || 50));
       }
     } catch {
       // ignore

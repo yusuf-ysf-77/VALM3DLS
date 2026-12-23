@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useRef } from "react";
 import UvInspectorCanvas from "./UvInspectorCanvas";
 import { ButtonArrow } from "@/components/common/DossierMarks";
 
@@ -19,6 +20,8 @@ export default function ViewportInspectorNPanel({
   metrics = null,
   activeProfile = null,
   selectedMeshUuid = null,
+  selectedMaterialUuid = null,
+  selectedBoneUuid = null,
   onClearSelectMesh,
   uvCheckerActive = false,
   onToggleUvChecker,
@@ -41,6 +44,19 @@ export default function ViewportInspectorNPanel({
     : null;
 
   const materials = sceneData?.materials || [];
+  const bones = sceneData?.bones || [];
+  const selectedBone = selectedBoneUuid
+    ? bones.find((b) => b.uuid === selectedBoneUuid) || null
+    : null;
+  const matCardRefs = useRef(new Map());
+
+  useEffect(() => {
+    if (activeTab !== "material" || !selectedMaterialUuid) return;
+    const el = matCardRefs.current.get(selectedMaterialUuid);
+    if (el) {
+      el.scrollIntoView({ block: "nearest", behavior: "smooth" });
+    }
+  }, [activeTab, selectedMaterialUuid]);
   const matSum = sceneData?.materialSummary || {
     totalMaterials: displayStats?.materialCount || 0,
     emptySlotCount: 0,
@@ -121,12 +137,12 @@ export default function ViewportInspectorNPanel({
   return (
     <aside
       aria-label={t.viewport.nPanelTitle}
-      className={`flex shrink-0 flex-col border-t border-[#c9d0d6]/18 bg-[#0e1013] font-mono text-[10px] text-[#f7f7f1] lg:border-l lg:border-t-0 ${
-        isFullscreen ? "w-full lg:w-80" : "w-full lg:w-56 xl:w-60"
+      className={`flex min-h-0 shrink-0 flex-col overflow-hidden border-t border-[#c9d0d6]/16 bg-[#0e1013] font-mono text-[10px] text-[#f7f7f1] lg:border-l lg:border-t-0 ${
+        isFullscreen ? "w-full lg:w-84" : "w-full lg:w-68 xl:w-76"
       }`}
     >
-      {/* N-Panel Header */}
-      <div className="flex items-center justify-between border-b border-[#c9d0d6]/16 bg-[#14161a] px-2.5 py-2">
+      {/* N-Panel Header — exact h-9 (36px) aligned with Outliner header */}
+      <div className="flex h-9 shrink-0 items-center justify-between border-b border-[#c9d0d6]/16 bg-[#14161a] px-3">
         <span className="truncate text-[10px] font-bold uppercase tracking-[0.12em] text-[#c7ff2e]">
           {t.viewport.nPanelTitle}
         </span>
@@ -135,17 +151,17 @@ export default function ViewportInspectorNPanel({
           onClick={onCollapse}
           title={t.viewport.nPanelToggleTip}
           aria-label={t.viewport.nPanelToggleTip}
-          className="px-1 py-0.5 text-[#6f7780] hover:bg-white/10 hover:text-[#f7f7f1]"
+          className="flex h-6 w-6 items-center justify-center text-[#8b949e] transition-colors hover:bg-white/10 hover:text-[#f7f7f1]"
         >
           »
         </button>
       </div>
 
-      {/* 5 Domain Tabs */}
+      {/* 5 Domain Tabs — uniform h-9 single-baseline symmetry matching Outliner root row */}
       <div
         role="tablist"
         aria-label={t.viewport.nPanelTitle}
-        className="grid grid-cols-5 border-b border-[#c9d0d6]/16 bg-[#111214]"
+        className="grid h-9 shrink-0 grid-cols-[1fr_0.95fr_1.15fr_0.75fr_1.25fr] divide-x divide-[#c9d0d6]/10 border-b border-[#c9d0d6]/16 bg-[#111214]"
       >
         {tabs.map((tab) => {
           const isActive = activeTab === tab.id;
@@ -154,9 +170,10 @@ export default function ViewportInspectorNPanel({
               key={tab.id}
               role="tab"
               type="button"
+              title={tab.label}
               aria-selected={isActive}
               onClick={() => onTabChange?.(tab.id)}
-              className={`relative flex flex-col items-center justify-center border-b-2 px-1 py-2 text-[9px] font-bold uppercase tracking-tight transition-colors ${
+              className={`relative flex h-full items-center justify-center gap-1 border-b-2 px-1 text-[9px] font-bold uppercase tracking-tight transition-colors ${
                 isActive
                   ? "border-b-[#c7ff2e] bg-[#17191d] text-[#c7ff2e]"
                   : "border-b-transparent text-[#8b949e] hover:bg-white/5 hover:text-[#f7f7f1]"
@@ -165,7 +182,7 @@ export default function ViewportInspectorNPanel({
               <span className="truncate">{tab.label}</span>
               {typeof tab.badge === "number" && (
                 <span
-                  className={`mt-0.5 px-1 text-[8px] font-extrabold ${
+                  className={`shrink-0 px-1 py-px text-[8px] font-extrabold leading-none tabular-nums ${
                     critCount > 0
                       ? "bg-[#ef4444]/25 text-[#fca5a5]"
                       : warnCount > 0
@@ -184,8 +201,8 @@ export default function ViewportInspectorNPanel({
       {/* Tab Content Panel */}
       <div
         data-lenis-prevent
-        className={`dossier-scroll flex-1 overflow-y-auto p-3 ${
-          isFullscreen ? "max-h-none" : "max-h-80 lg:max-h-[456px]"
+        className={`dossier-scroll min-h-0 flex-1 overflow-y-auto p-3 ${
+          isFullscreen ? "max-h-full" : "max-h-80 lg:max-h-none"
         }`}
       >
         {/* TAB 1: OBJECT / TRANSFORM */}
@@ -224,42 +241,42 @@ export default function ViewportInspectorNPanel({
                   </p>
                 </div>
 
-                <div className="grid grid-cols-2 gap-px border border-[#c9d0d6]/18 bg-[#c9d0d6]/18">
-                  <div className="bg-[#111214] p-2">
+                <div className="grid grid-cols-2 gap-px border border-[#c9d0d6]/16 bg-[#c9d0d6]/16">
+                  <div className="bg-[#111214] p-2.5">
                     <span className="block text-[8px] uppercase text-[#6f7780]">
                       {t.viewport.hudTris}
                     </span>
-                    <span className="mt-0.5 block font-bold text-[#c7ff2e]">
+                    <span className="mt-0.5 block font-bold text-[#c7ff2e] tabular-nums">
                       {selectedMesh.triangleCount.toLocaleString(locale)}
                     </span>
                   </div>
-                  <div className="bg-[#111214] p-2">
+                  <div className="bg-[#111214] p-2.5">
                     <span className="block text-[8px] uppercase text-[#6f7780]">
                       {t.viewport.hudVerts}
                     </span>
-                    <span className="mt-0.5 block font-bold text-[#f7f7f1]">
+                    <span className="mt-0.5 block font-bold text-[#f7f7f1] tabular-nums">
                       {selectedMesh.vertexCount.toLocaleString(locale)}
                     </span>
                   </div>
                 </div>
 
-                <div className="space-y-1.5 border border-[#c9d0d6]/16 bg-[#111214] p-2.5">
-                  <div className="flex justify-between gap-2">
-                    <span className="text-[#6f7780]">{t.viewport.objLocalPos}</span>
-                    <span className="font-semibold text-[#f7f7f1]">
+                <div className="divide-y divide-[#c9d0d6]/10 border border-[#c9d0d6]/16 bg-[#111214] text-[9px]">
+                  <div className="flex items-center justify-between gap-2 px-2.5 py-1.5">
+                    <span className="text-[#8b949e]">{t.viewport.objLocalPos}</span>
+                    <span className="font-semibold text-[#f7f7f1] tabular-nums">
                       {selectedMesh.position.map((n) => fmtNum(n)).join(", ")}
                     </span>
                   </div>
-                  <div className="flex justify-between gap-2">
-                    <span className="text-[#6f7780]">{t.viewport.objLocalRot}</span>
-                    <span className="font-semibold text-[#f7f7f1]">
+                  <div className="flex items-center justify-between gap-2 px-2.5 py-1.5">
+                    <span className="text-[#8b949e]">{t.viewport.objLocalRot}</span>
+                    <span className="font-semibold text-[#f7f7f1] tabular-nums">
                       {selectedMesh.rotationDeg.map((n) => `${n}°`).join(", ")}
                     </span>
                   </div>
-                  <div className="flex justify-between gap-2">
-                    <span className="text-[#6f7780]">{t.viewport.objLocalScale}</span>
+                  <div className="flex items-center justify-between gap-2 px-2.5 py-1.5">
+                    <span className="text-[#8b949e]">{t.viewport.objLocalScale}</span>
                     <span
-                      className={`font-semibold ${
+                      className={`font-semibold tabular-nums ${
                         selectedMesh.hasNegativeScale
                           ? "text-[#fca5a5]"
                           : selectedMesh.hasUnappliedScale
@@ -362,43 +379,45 @@ export default function ViewportInspectorNPanel({
         {activeTab === "material" && (
           <div className="space-y-2.5">
             {/* Summary 2x2 Grid */}
-            <div className="grid grid-cols-2 gap-px border border-[#c9d0d6]/18 bg-[#c9d0d6]/18">
-              <div className="bg-[#111214] p-2">
+            <div className="grid grid-cols-2 gap-px border border-[#c9d0d6]/16 bg-[#c9d0d6]/16">
+              <div className="bg-[#111214] p-2.5">
                 <span className="block text-[8px] uppercase text-[#6f7780]">
                   {t.viewport.hudMats}
                 </span>
-                <span className="mt-0.5 block font-bold text-[#f7f7f1]">{matSum.totalMaterials}</span>
+                <span className="mt-0.5 block font-bold text-[#f7f7f1] tabular-nums">
+                  {matSum.totalMaterials}
+                </span>
               </div>
-              <div className="bg-[#111214] p-2">
+              <div className="bg-[#111214] p-2.5">
                 <span className="block text-[8px] uppercase text-[#6f7780]">
                   {t.viewport.matEmptySlots}
                 </span>
                 <span
-                  className={`mt-0.5 block font-bold ${
+                  className={`mt-0.5 block font-bold tabular-nums ${
                     emptySlots > 0 ? "text-[#fcd34d]" : "text-[#6ee7b7]"
                   }`}
                 >
                   {emptySlots}
                 </span>
               </div>
-              <div className="bg-[#111214] p-2">
+              <div className="bg-[#111214] p-2.5">
                 <span className="block text-[8px] uppercase text-[#6f7780]">
                   {t.viewport.matNpotCount}
                 </span>
                 <span
-                  className={`mt-0.5 block font-bold ${
+                  className={`mt-0.5 block font-bold tabular-nums ${
                     npotCount > 0 ? "text-[#fcd34d]" : "text-[#6ee7b7]"
                   }`}
                 >
                   {npotCount}
                 </span>
               </div>
-              <div className="bg-[#111214] p-2">
+              <div className="bg-[#111214] p-2.5">
                 <span className="block text-[8px] uppercase text-[#6f7780]">
                   {t.viewport.matOver4kCount}
                 </span>
                 <span
-                  className={`mt-0.5 block font-bold ${
+                  className={`mt-0.5 block font-bold tabular-nums ${
                     over4kCount > 0 ? "text-[#fca5a5]" : "text-[#6ee7b7]"
                   }`}
                 >
@@ -458,53 +477,72 @@ export default function ViewportInspectorNPanel({
               </p>
             ) : (
               <div className="space-y-2">
-                {materials.map((mat) => (
-                  <div key={mat.uuid} className="border border-[#c9d0d6]/16 bg-[#111214] p-2">
-                    <div className="flex items-center justify-between gap-1.5">
-                      <span className="truncate font-bold text-[#f7f7f1]" title={mat.name}>
-                        {mat.name}
-                      </span>
-                      <span className="shrink-0 text-[8px] uppercase text-[#6f7780]">
-                        {mat.type.replace("Mesh", "").replace("Material", "")}
-                      </span>
-                    </div>
-                    {mat.textures.length === 0 ? (
-                      <p className="mt-1 text-[8px] text-[#6f7780]">{t.viewport.matNoTextures}</p>
-                    ) : (
-                      <div className="mt-1.5 space-y-1 border-t border-[#c9d0d6]/10 pt-1.5">
-                        {mat.textures.map((tex, idx) => (
-                          <div
-                            key={`${mat.uuid}-${tex.slot}-${idx}`}
-                            className="flex items-center justify-between gap-1 text-[8px]"
-                          >
-                            <span className="truncate text-[#c9d0d6]">
-                              {tex.slot}
-                              {tex.width > 0 ? ` (${tex.width}×${tex.height})` : ""}
-                            </span>
-                            <span className="flex shrink-0 items-center gap-1">
-                              {tex.width > 0 && (
-                                <span
-                                  className={`px-1 font-bold ${
-                                    tex.isPoT
-                                      ? "bg-[#10b981]/18 text-[#6ee7b7]"
-                                      : "bg-[#f59e0b]/20 text-[#fcd34d]"
-                                  }`}
-                                >
-                                  {tex.isPoT ? "PoT" : "NPOT"}
-                                </span>
-                              )}
-                              {tex.isOver4K && (
-                                <span className="bg-[#ef4444]/25 px-1 font-bold text-[#fca5a5]">
-                                  &gt;4K
-                                </span>
-                              )}
-                            </span>
-                          </div>
-                        ))}
+                {materials.map((mat) => {
+                  const isMatSelected = selectedMaterialUuid === mat.uuid;
+                  return (
+                    <div
+                      key={mat.uuid}
+                      ref={(el) => {
+                        if (el) matCardRefs.current.set(mat.uuid, el);
+                        else matCardRefs.current.delete(mat.uuid);
+                      }}
+                      className={`border p-2.5 transition-colors ${
+                        isMatSelected
+                          ? "border-[#c7ff2e] bg-[#c7ff2e]/10"
+                          : "border-[#c9d0d6]/16 bg-[#111214]"
+                      }`}
+                    >
+                      <div className="flex items-center justify-between gap-1.5">
+                        <span
+                          className={`truncate font-bold ${
+                            isMatSelected ? "text-[#c7ff2e]" : "text-[#f7f7f1]"
+                          }`}
+                          title={mat.name}
+                        >
+                          {mat.name}
+                        </span>
+                        <span className="shrink-0 text-[8px] uppercase text-[#8b949e]">
+                          {mat.type.replace("Mesh", "").replace("Material", "")}
+                        </span>
                       </div>
-                    )}
-                  </div>
-                ))}
+                      {mat.textures.length === 0 ? (
+                        <p className="mt-1 text-[8px] text-[#6f7780]">{t.viewport.matNoTextures}</p>
+                      ) : (
+                        <div className="mt-1.5 space-y-1 border-t border-[#c9d0d6]/10 pt-1.5">
+                          {mat.textures.map((tex, idx) => (
+                            <div
+                              key={`${mat.uuid}-${tex.slot}-${idx}`}
+                              className="flex items-center justify-between gap-1 text-[8px]"
+                            >
+                              <span className="truncate text-[#c9d0d6]">
+                                {tex.slot}
+                                {tex.width > 0 ? ` (${tex.width}×${tex.height})` : ""}
+                              </span>
+                              <span className="flex shrink-0 items-center gap-1">
+                                {tex.width > 0 && (
+                                  <span
+                                    className={`px-1 font-bold ${
+                                      tex.isPoT
+                                        ? "bg-[#10b981]/18 text-[#6ee7b7]"
+                                        : "bg-[#f59e0b]/20 text-[#fcd34d]"
+                                    }`}
+                                  >
+                                    {tex.isPoT ? "PoT" : "NPOT"}
+                                  </span>
+                                )}
+                                {tex.isOver4K && (
+                                  <span className="bg-[#ef4444]/25 px-1 font-bold text-[#fca5a5]">
+                                    &gt;4K
+                                  </span>
+                                )}
+                              </span>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
               </div>
             )}
           </div>
@@ -527,6 +565,29 @@ export default function ViewportInspectorNPanel({
                 {isRigged ? t.viewport.rigStatusRigged : t.viewport.rigStatusStatic}
               </span>
             </div>
+
+            {selectedBone && (
+              <div className="border border-[#c7ff2e]/60 bg-[#c7ff2e]/10 p-2.5 text-[9px]">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="truncate font-bold text-[#c7ff2e]" title={selectedBone.name}>
+                    {selectedBone.name}
+                  </span>
+                  <span className="shrink-0 text-[8px] uppercase text-[#8b949e]">
+                    {selectedBone.parentName}
+                  </span>
+                </div>
+                <div className="mt-1 flex items-center justify-between gap-2 text-[#c9d0d6] tabular-nums">
+                  <span>{t.viewport.objLocalScale}</span>
+                  <span
+                    className={
+                      selectedBone.hasNonUniformScale ? "font-bold text-[#fca5a5]" : "text-[#6ee7b7]"
+                    }
+                  >
+                    {selectedBone.scale.map((n) => fmtNum(n)).join(", ")}
+                  </span>
+                </div>
+              </div>
+            )}
 
             {!isRigged ? (
               <p className="border border-[#c9d0d6]/14 bg-[#111214] p-2.5 text-[9px] leading-relaxed text-[#9aa3ad]">

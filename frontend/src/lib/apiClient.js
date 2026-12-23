@@ -1,7 +1,7 @@
 /**
  * VALMEDLS User Web — RESTful API Client (Pure JavaScript)
  * Connects to NestJS Backend (http://localhost:4000/api) with Bearer JWT for
- * authenticated user sessions & private rolling-10 history.
+ * authenticated user sessions & private rolling-50 history.
  */
 
 import { loadUserAuth, saveUserAuth } from "./storage";
@@ -170,7 +170,7 @@ export function fetchRulesApi(params = {}) {
   return apiRequest(`/rules${buildQuery(params)}`, { method: "GET" });
 }
 
-/* --- Authenticated User Private History (Rolling Limit 10) --- */
+/* --- Authenticated User Private History (Rolling Limit 50) --- */
 export function fetchSessionsApi(params = {}) {
   return apiRequest(`/sessions${buildQuery(params)}`, {
     method: "GET",

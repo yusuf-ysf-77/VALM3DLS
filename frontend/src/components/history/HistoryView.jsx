@@ -54,7 +54,7 @@ export default function HistoryView() {
   const tbodyRef = useRef(null);
 
   const locale = lang === "en" ? "en-US" : "id-ID";
-  const maxQuota = historyLimit || 10;
+  const maxQuota = historyLimit || 50;
   const loading = isAuthenticated && loadedToken !== accessToken;
 
   useTrackLoading(
@@ -185,14 +185,10 @@ export default function HistoryView() {
         {/* ROW 1 — 3-Tone Synthetic Logistics Audit Masthead */}
         <section
           data-scroll-reveal
-          data-scroll-stagger
           className="dossier-frame grid grid-cols-1 lg:grid-cols-12"
         >
           {/* Left 4-Col Solid Electric Acid-Lime Block */}
-          <div
-            data-scroll-item
-            className="flex flex-col justify-between border-b border-[#0a0a0a] bg-[#c7ff2e] p-6 text-[#0a0a0a] sm:p-7 lg:col-span-4 lg:border-b-0 lg:border-r"
-          >
+          <div className="flex flex-col justify-between border-b border-[#0a0a0a] bg-[#c7ff2e] p-6 text-[#0a0a0a] sm:p-7 lg:col-span-4 lg:border-b-0 lg:border-r">
             <div className="flex items-center justify-between font-mono text-[10px] font-bold uppercase tracking-[0.18em]">
               <span>{t.history.sector}</span>
               <CornerArrowMark size={22} className="text-[#0a0a0a]" />
@@ -200,8 +196,7 @@ export default function HistoryView() {
 
             <div className="my-5">
               <h1
-                key={lang}
-                data-text-slow-chars
+                data-text-reveal
                 className="font-display text-5xl font-extrabold uppercase leading-[0.88] tracking-[-0.01em] sm:text-6xl"
               >
                 <span className="block">{t.history.title1}</span>
@@ -230,10 +225,7 @@ export default function HistoryView() {
           </div>
 
           {/* Right 8-Col Dark Obsidian Telemetry Deck */}
-          <div
-            data-scroll-item
-            className="flex flex-col justify-between p-6 sm:p-7 lg:col-span-8"
-          >
+          <div className="flex flex-col justify-between p-6 sm:p-7 lg:col-span-8">
             <div className="mb-4 flex flex-wrap items-center justify-between gap-2 font-mono text-[10px] font-bold uppercase tracking-[0.16em] text-[#6f7780]">
               <span>{t.history.distHeader}</span>
               <div className="flex items-center gap-2.5">
@@ -325,11 +317,8 @@ export default function HistoryView() {
         {/* GUEST LOCKED VIEW — No fake INITIAL_SESSIONS or localStorage leaks */}
         {!isAuthenticated ? (
           <section data-scroll-reveal className="dossier-frame border-b-4 border-b-[#c7ff2e]">
-            <div data-scroll-stagger className="grid grid-cols-1 lg:grid-cols-12">
-              <div
-                data-scroll-item
-                className="flex flex-col justify-between border-b border-[#c9d0d6]/16 bg-[#111214]/90 p-7 sm:p-9 lg:col-span-8 lg:border-b-0 lg:border-r"
-              >
+            <div className="grid grid-cols-1 lg:grid-cols-12">
+              <div className="flex flex-col justify-between border-b border-[#c9d0d6]/16 bg-[#111214]/90 p-7 sm:p-9 lg:col-span-8 lg:border-b-0 lg:border-r">
                 <div>
                   <span className="inline-flex items-center gap-2 border border-[#c7ff2e]/45 bg-[#c7ff2e]/12 px-3 py-1 font-mono text-[10px] font-bold uppercase tracking-[0.16em] text-[#c7ff2e]">
                     <svg width="12" height="12" viewBox="0 0 16 16" fill="none" aria-hidden="true">
@@ -351,8 +340,7 @@ export default function HistoryView() {
                   </span>
 
                   <h2
-                    key={`hl-${lang}`}
-                    data-text-slow-chars
+                    data-text-reveal
                     className="font-display mt-5 text-4xl font-extrabold uppercase leading-[0.95] text-[#f7f7f1] sm:text-5xl"
                   >
                     {t.history.lockedTitle}
@@ -382,16 +370,13 @@ export default function HistoryView() {
                 </div>
               </div>
 
-              <div
-                data-scroll-item
-                className="flex flex-col justify-between bg-[#f7f7f1] p-7 text-[#0a0a0a] lg:col-span-4"
-              >
+              <div className="flex flex-col justify-between bg-[#f7f7f1] p-7 text-[#0a0a0a] lg:col-span-4">
                 <div>
                   <p className="font-mono text-[10px] font-bold uppercase tracking-[0.16em] text-[#6f7780]">
                     ROLLING QUOTA // PRIVATE LEDGER
                   </p>
                   <p className="font-display mt-2 text-4xl font-extrabold uppercase leading-none">
-                    10 {lang === "en" ? "RECENT" : "TERBARU"}
+                    50 {lang === "en" ? "RECENT" : "TERBARU"}
                   </p>
                   <p className="mt-3 text-xs leading-relaxed text-[#0a0a0a]/80">
                     {t.history.quotaBanner}
@@ -408,7 +393,7 @@ export default function HistoryView() {
           </section>
         ) : (
           <>
-            {/* Authenticated Rolling-10 Quota Bar */}
+            {/* Authenticated Rolling-50 Quota Bar */}
             <section
               data-scroll-reveal
               className="dossier-frame flex flex-col gap-3 border-l-4 border-l-[#c7ff2e] bg-[#111214]/90 p-4 sm:flex-row sm:items-center sm:justify-between"
@@ -504,14 +489,17 @@ export default function HistoryView() {
               </div>
             </section>
 
-            {/* ROW 3 — Full 12-Col Industrial Audit Ledger Table */}
+            {/* ROW 3 — Fixed-Height Scrollable Industrial Audit Ledger Table */}
             <section
               data-scroll-reveal
               className="dossier-frame border-b-4 border-b-[#c7ff2e]"
             >
-              <div className="overflow-x-auto overflow-y-hidden">
+              <div
+                data-lenis-prevent
+                className="dossier-scroll h-130 overflow-auto"
+              >
                 <table className="w-full min-w-195 border-collapse text-left text-xs">
-                  <thead className="border-b border-[#c9d0d6]/20 bg-[#0a0a0a] font-mono text-[10px] uppercase tracking-wider text-[#c7ff2e]">
+                  <thead className="sticky top-0 z-10 border-b border-[#c9d0d6]/20 bg-[#0a0a0a] font-mono text-[10px] uppercase tracking-wider text-[#c7ff2e]">
                     <tr>
                       <th scope="col" className="px-5 py-3.5">{t.history.colTime}</th>
                       <th scope="col" className="px-5 py-3.5">{t.history.colFile}</th>

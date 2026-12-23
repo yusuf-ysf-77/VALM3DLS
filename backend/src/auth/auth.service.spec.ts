@@ -16,7 +16,7 @@ describe('AuthService — Google OAuth Fallback & Config', () => {
     const config = {
       get: jest.fn((key: string) => {
         if (key === 'GOOGLE_CLIENT_ID') return googleClientId;
-        if (key === 'MAX_HISTORY_PER_USER') return '10';
+        if (key === 'MAX_HISTORY_PER_USER') return '50';
         return undefined;
       }),
     } as unknown as ConfigService;
@@ -24,12 +24,12 @@ describe('AuthService — Google OAuth Fallback & Config', () => {
     return new AuthService(prisma, jwt, config);
   }
 
-  it('mengembalikan googleEnabled: false dan maxHistoryPerUser: 10 saat GOOGLE_CLIENT_ID kosong', () => {
+  it('mengembalikan googleEnabled: false dan maxHistoryPerUser: 50 saat GOOGLE_CLIENT_ID kosong', () => {
     const service = buildService('');
     expect(service.getAuthConfig()).toEqual({
       googleEnabled: false,
       googleClientId: null,
-      maxHistoryPerUser: 10,
+      maxHistoryPerUser: 50,
     });
   });
 
@@ -66,7 +66,7 @@ describe('AuthService — Google OAuth Fallback & Config', () => {
         role: 'USER',
       },
       historyCount: 3,
-      historyLimit: 10,
+      historyLimit: 50,
     });
   });
 });

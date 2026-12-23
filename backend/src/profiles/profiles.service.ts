@@ -1,7 +1,6 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
-import { isValidUuid, serializeProfile } from '../common/serializers/api-serializers';
-import { UpdateProfileDto } from './dto/update-profile.dto';
+import { serializeProfile } from '../common/serializers/api-serializers';
 
 const ROUTE_ORDER = [
   'BLENDER_TO_UE5',
@@ -24,29 +23,5 @@ export class ProfilesService {
       return (ia === -1 ? 99 : ia) - (ib === -1 ? 99 : ib);
     });
     return profiles.map(serializeProfile);
-  }
-
-  async update(idOrCode: string, dto: UpdateProfileDto) {
-    const existing = isValidUuid(idOrCode)
-      ? await this.prisma.softwareProfile.findUnique({ where: { id: idOrCode } })
-      : await this.prisma.softwareProfile.findUnique({ where: { code: idOrCode } });
-
-    if (!existing) {
-      throw new NotFoundException(`Profil rute '${idOrCode}' tidak ditemukan.`);
-    }
-
-    const updated = await this.prisma.softwareProfile.update({
-      where: { id: existing.id },
-      data: {
-        ...(dto.name !== undefined ? { name: dto.name } : {}),
-        ...(dto.unitScale !== undefined ? { unitScale: dto.unitScale } : {}),
-        ...(dto.upAxis !== undefined ? { upAxis: dto.upAxis } : {}),
-        ...(dto.handedness !== undefined ? { handedness: dto.handedness } : {}),
-        ...(dto.normalConvention !== undefined ? { normalConvention: dto.normalConvention } : {}),
-        ...(dto.isActive !== undefined ? { isActive: dto.isActive } : {}),
-      },
-    });
-
-    return serializeProfile(updated);
   }
 }

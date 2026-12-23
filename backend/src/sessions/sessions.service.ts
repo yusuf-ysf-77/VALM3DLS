@@ -55,8 +55,8 @@ export class SessionsService {
   ) {}
 
   getMaxHistoryPerUser(): number {
-    const parsed = Number(this.configService.get<string>('MAX_HISTORY_PER_USER') || 10);
-    return Number.isInteger(parsed) && parsed > 0 ? parsed : 10;
+    const parsed = Number(this.configService.get<string>('MAX_HISTORY_PER_USER') || 50);
+    return Number.isInteger(parsed) && parsed > 0 ? parsed : 50;
   }
 
   async create(dto: CreateSessionDto, userId: string) {
@@ -165,7 +165,7 @@ export class SessionsService {
         : {}),
     }));
 
-    // 3. Atomic Prisma $transaction: save session + enforce rolling limit (max 10 newest per user)
+    // 3. Atomic Prisma $transaction: save session + enforce rolling limit (max 50 newest per user)
     const txResult = await this.prisma.$transaction(async (tx) => {
       const session = await tx.validationSession.create({
         data: {

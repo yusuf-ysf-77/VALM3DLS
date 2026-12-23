@@ -251,29 +251,35 @@ export default function UvInspectorCanvas({
   return (
     <div className="space-y-2.5 font-mono text-[10px]">
       {/* Channel Selector + 3D UV Checker Toggle */}
-      <div className="flex flex-wrap items-center justify-between gap-1.5">
-        <div className="inline-flex border border-[#c9d0d6]/25 bg-[#0a0a0a]">
+      <div className="flex items-center justify-between gap-1.5">
+        <div className="inline-flex h-7 divide-x divide-[#c9d0d6]/16 border border-[#c9d0d6]/20 bg-[#0a0a0a]">
           <button
             type="button"
             onClick={() => setChannel("uv0")}
-            className={`px-2 py-1 text-[10px] font-bold uppercase transition-colors ${
+            className={`flex h-full items-center gap-1 px-2.5 text-[9px] font-bold uppercase transition-colors ${
               channel === "uv0"
                 ? "bg-[#c7ff2e] text-[#0a0a0a]"
                 : "text-[#c9d0d6] hover:bg-white/5 hover:text-[#f7f7f1]"
             }`}
           >
-            UV0 {hasUv0 ? "" : "×"}
+            <span>UV0</span>
+            {!hasUv0 && (
+              <span className={channel === "uv0" ? "text-[#0a0a0a]" : "text-[#ef4444]"}>×</span>
+            )}
           </button>
           <button
             type="button"
             onClick={() => setChannel("uv2")}
-            className={`border-l border-[#c9d0d6]/25 px-2 py-1 text-[10px] font-bold uppercase transition-colors ${
+            className={`flex h-full items-center gap-1 px-2.5 text-[9px] font-bold uppercase transition-colors ${
               channel === "uv2"
                 ? "bg-[#c7ff2e] text-[#0a0a0a]"
                 : "text-[#c9d0d6] hover:bg-white/5 hover:text-[#f7f7f1]"
             }`}
           >
-            UV2 {hasUv2 ? "" : "×"}
+            <span>UV2</span>
+            {!hasUv2 && (
+              <span className={channel === "uv2" ? "text-[#0a0a0a]" : "text-[#ef4444]"}>×</span>
+            )}
           </button>
         </div>
 
@@ -281,10 +287,10 @@ export default function UvInspectorCanvas({
           type="button"
           onClick={() => onToggleUvChecker?.()}
           aria-pressed={uvCheckerActive}
-          className={`border px-2 py-1 text-[9px] font-bold uppercase tracking-wider transition-colors ${
+          className={`flex h-7 items-center border px-2.5 text-[9px] font-bold uppercase tracking-wider transition-colors ${
             uvCheckerActive
               ? "border-[#c7ff2e] bg-[#c7ff2e] text-[#0a0a0a]"
-              : "border-[#c9d0d6]/30 bg-[#17191d] text-[#f7f7f1] hover:border-[#c7ff2e] hover:text-[#c7ff2e]"
+              : "border-[#c9d0d6]/20 bg-[#14161a] text-[#f7f7f1] hover:border-[#c7ff2e] hover:text-[#c7ff2e]"
           }`}
         >
           {uvCheckerActive ? t.viewport.uvCheckerActive : t.viewport.uvApplyChecker3d}
@@ -293,15 +299,15 @@ export default function UvInspectorCanvas({
 
       {/* Optional Mesh Scope Toggle when a Sub-Mesh is selected */}
       {selectedMeshUuid && (
-        <div className="flex items-center justify-between border border-[#c9d0d6]/16 bg-[#0a0a0a] px-2 py-1 text-[9px]">
-          <span className="uppercase text-[#6f7780]">{t.viewport.uvChannelLabel}</span>
-          <div className="inline-flex gap-1">
+        <div className="flex h-7 items-center justify-between border border-[#c9d0d6]/16 bg-[#111214] px-2 text-[9px]">
+          <span className="uppercase text-[#8b949e]">{t.viewport.uvChannelLabel}</span>
+          <div className="inline-flex divide-x divide-[#c9d0d6]/14 border border-[#c9d0d6]/16 bg-[#0a0a0a]">
             <button
               type="button"
               onClick={() => setScope("all")}
-              className={`px-1.5 py-0.5 font-bold uppercase ${
+              className={`px-2 py-0.5 font-bold uppercase transition-colors ${
                 effectiveScope === "all"
-                  ? "bg-[#c7ff2e]/20 text-[#c7ff2e]"
+                  ? "bg-[#c7ff2e]/18 text-[#c7ff2e]"
                   : "text-[#6f7780] hover:text-[#c9d0d6]"
               }`}
             >
@@ -310,9 +316,9 @@ export default function UvInspectorCanvas({
             <button
               type="button"
               onClick={() => setScope("selected")}
-              className={`px-1.5 py-0.5 font-bold uppercase ${
+              className={`px-2 py-0.5 font-bold uppercase transition-colors ${
                 effectiveScope === "selected"
-                  ? "bg-[#c7ff2e]/20 text-[#c7ff2e]"
+                  ? "bg-[#c7ff2e]/18 text-[#c7ff2e]"
                   : "text-[#6f7780] hover:text-[#c9d0d6]"
               }`}
             >
@@ -378,27 +384,33 @@ export default function UvInspectorCanvas({
       </div>
 
       {/* UV Channel Diagnostics Summary */}
-      <div className="grid grid-cols-3 gap-px border border-[#c9d0d6]/20 bg-[#c9d0d6]/20">
-        <div className="bg-[#111214] p-2">
-          <span className="block text-[8px] uppercase text-[#6f7780]">{t.viewport.uvTrianglesShown}</span>
-          <span className="mt-0.5 block font-bold text-[#f7f7f1]">
+      <div className="grid grid-cols-3 gap-px border border-[#c9d0d6]/16 bg-[#c9d0d6]/16">
+        <div className="bg-[#111214] p-2.5">
+          <span className="block truncate text-[8px] uppercase text-[#6f7780]">
+            {t.viewport.uvTrianglesShown}
+          </span>
+          <span className="mt-0.5 block font-bold text-[#f7f7f1] tabular-nums">
             {(activeChannelData?.triCount || 0).toLocaleString(locale)}
           </span>
         </div>
-        <div className="bg-[#111214] p-2">
-          <span className="block text-[8px] uppercase text-[#6f7780]">{t.viewport.uvOutOfBounds}</span>
+        <div className="bg-[#111214] p-2.5">
+          <span className="block truncate text-[8px] uppercase text-[#6f7780]">
+            {t.viewport.uvOutOfBounds}
+          </span>
           <span
-            className={`mt-0.5 block font-bold ${
+            className={`mt-0.5 block font-bold tabular-nums ${
               (activeChannelData?.outOfBoundsCount || 0) > 0 ? "text-[#fca5a5]" : "text-[#6ee7b7]"
             }`}
           >
             {(activeChannelData?.outOfBoundsCount || 0).toLocaleString(locale)}
           </span>
         </div>
-        <div className="bg-[#111214] p-2">
-          <span className="block text-[8px] uppercase text-[#6f7780]">{t.viewport.uvOverlap}</span>
+        <div className="bg-[#111214] p-2.5">
+          <span className="block truncate text-[8px] uppercase text-[#6f7780]">
+            {t.viewport.uvOverlap}
+          </span>
           <span
-            className={`mt-0.5 block font-bold ${
+            className={`mt-0.5 block font-bold tabular-nums ${
               (activeChannelData?.overlapCount || 0) > 0 ? "text-[#fcd34d]" : "text-[#6ee7b7]"
             }`}
           >

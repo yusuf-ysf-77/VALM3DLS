@@ -12,6 +12,8 @@ function formatCompactCount(n) {
 export default function ViewportOutlinerPanel({
   sceneData = null,
   selectedMeshUuid = null,
+  selectedMaterialUuid = null,
+  selectedBoneUuid = null,
   hiddenMeshUuids = {},
   soloMeshUuid = null,
   onSelectMesh,
@@ -44,12 +46,12 @@ export default function ViewportOutlinerPanel({
   return (
     <aside
       aria-label={t.viewport.outlinerTitle}
-      className={`flex shrink-0 flex-col border-b border-[#c9d0d6]/18 bg-[#0e1013] font-mono text-[10px] text-[#f7f7f1] lg:border-b-0 lg:border-r ${
-        isFullscreen ? "w-full lg:w-64" : "w-full lg:w-44"
+      className={`flex min-h-0 shrink-0 flex-col overflow-hidden border-b border-[#c9d0d6]/16 bg-[#0e1013] font-mono text-[10px] text-[#f7f7f1] lg:border-b-0 lg:border-r ${
+        isFullscreen ? "w-full lg:w-64" : "w-full lg:w-52 xl:w-56"
       }`}
     >
-      {/* Outliner Header */}
-      <div className="flex items-center justify-between gap-1 border-b border-[#c9d0d6]/16 bg-[#14161a] px-2.5 py-2">
+      {/* Outliner Header — exact h-9 (36px) aligned with N-Panel header */}
+      <div className="flex h-9 shrink-0 items-center justify-between gap-1.5 border-b border-[#c9d0d6]/16 bg-[#14161a] px-3">
         <span className="truncate text-[10px] font-bold uppercase tracking-[0.12em] text-[#c7ff2e]">
           {t.viewport.outlinerTitle}
         </span>
@@ -58,7 +60,7 @@ export default function ViewportOutlinerPanel({
             <button
               type="button"
               onClick={onShowAllMeshes}
-              className="border border-[#c7ff2e]/50 bg-[#c7ff2e]/14 px-1.5 py-0.5 text-[8px] font-bold uppercase text-[#c7ff2e] hover:bg-[#c7ff2e] hover:text-[#0a0a0a]"
+              className="border border-[#c7ff2e]/50 bg-[#c7ff2e]/14 px-1.5 py-0.5 text-[8px] font-bold uppercase text-[#c7ff2e] transition-colors hover:bg-[#c7ff2e] hover:text-[#0a0a0a]"
             >
               {t.viewport.outlinerShowAll}
             </button>
@@ -68,7 +70,7 @@ export default function ViewportOutlinerPanel({
             onClick={onCollapse}
             title={t.viewport.outlinerToggleTip}
             aria-label={t.viewport.outlinerToggleTip}
-            className="px-1 py-0.5 text-[#6f7780] hover:bg-white/10 hover:text-[#f7f7f1]"
+            className="flex h-6 w-6 items-center justify-center text-[#8b949e] transition-colors hover:bg-white/10 hover:text-[#f7f7f1]"
           >
             «
           </button>
@@ -78,22 +80,24 @@ export default function ViewportOutlinerPanel({
       {/* Scrollable Hierarchy Tree */}
       <div
         data-lenis-prevent
-        className={`dossier-scroll flex-1 overflow-y-auto ${
-          isFullscreen ? "max-h-none" : "max-h-52 lg:max-h-[480px]"
+        className={`dossier-scroll min-h-0 flex-1 overflow-y-auto ${
+          isFullscreen ? "max-h-full" : "max-h-52 lg:max-h-none"
         }`}
       >
-        {/* Root Scene selector */}
+        {/* Root Scene selector — exact h-9 matching N-Panel 5-tab bar height */}
         <button
           type="button"
           onClick={() => onSelectMesh?.(null)}
-          className={`flex w-full items-center justify-between border-b border-[#c9d0d6]/10 px-2.5 py-1.5 text-left transition-colors ${
+          className={`flex h-9 w-full items-center justify-between border-b border-[#c9d0d6]/16 px-3 text-left transition-colors ${
             !selectedMeshUuid
-              ? "bg-[#c7ff2e]/14 font-bold text-[#c7ff2e]"
-              : "text-[#c9d0d6] hover:bg-white/5 hover:text-[#f7f7f1]"
+              ? "bg-[#c7ff2e]/12 font-bold text-[#c7ff2e]"
+              : "bg-[#111214] text-[#c9d0d6] hover:bg-white/5 hover:text-[#f7f7f1]"
           }`}
         >
           <span className="truncate">{t.viewport.outlinerAllScene}</span>
-          <span className="shrink-0 text-[9px] text-[#6f7780]">{meshes.length}</span>
+          <span className="shrink-0 bg-[#0a0a0a] px-1.5 py-0.5 text-[9px] text-[#8b949e] tabular-nums">
+            {meshes.length}
+          </span>
         </button>
 
         {/* SECTION 1: SUB-MESHES */}
@@ -101,19 +105,19 @@ export default function ViewportOutlinerPanel({
           <button
             type="button"
             onClick={() => toggleSection("meshes")}
-            className="flex w-full items-center justify-between bg-[#14161a]/75 px-2.5 py-1.5 text-[9px] font-bold uppercase tracking-[0.12em] text-[#c9d0d6] hover:text-[#f7f7f1]"
+            className="flex h-8 w-full items-center justify-between bg-[#14161a]/75 px-3 text-[9px] font-bold uppercase tracking-[0.12em] text-[#c9d0d6] hover:text-[#f7f7f1]"
           >
             <span>
               {openSections.meshes ? "▾ " : "▸ "}
               {t.viewport.outlinerMeshes}
             </span>
-            <span className="text-[#6f7780]">{meshes.length}</span>
+            <span className="text-[#8b949e] tabular-nums">{meshes.length}</span>
           </button>
 
           {openSections.meshes && (
             <div className="divide-y divide-[#c9d0d6]/8">
               {meshes.length === 0 ? (
-                <p className="px-2.5 py-2 text-[9px] text-[#6f7780]">{t.viewport.outlinerEmpty}</p>
+                <p className="px-3 py-2 text-[9px] text-[#6f7780]">{t.viewport.outlinerEmpty}</p>
               ) : (
                 meshes.map((mesh) => {
                   const isSelected = selectedMeshUuid === mesh.uuid;
@@ -127,7 +131,7 @@ export default function ViewportOutlinerPanel({
                   return (
                     <div
                       key={mesh.uuid}
-                      className={`flex items-center gap-1 px-2 py-1 transition-colors ${
+                      className={`flex items-center gap-1.5 px-2.5 py-1.5 transition-colors ${
                         isSelected
                           ? "border-l-2 border-l-[#c7ff2e] bg-[#c7ff2e]/12"
                           : "border-l-2 border-l-transparent hover:bg-white/5"
@@ -161,7 +165,7 @@ export default function ViewportOutlinerPanel({
                         </span>
                       </button>
 
-                      <span className="shrink-0 text-[8px] text-[#6f7780]">
+                      <span className="shrink-0 text-[8px] text-[#6f7780] tabular-nums">
                         {formatCompactCount(mesh.triangleCount)}
                       </span>
 
@@ -227,28 +231,33 @@ export default function ViewportOutlinerPanel({
           <button
             type="button"
             onClick={() => toggleSection("materials")}
-            className="flex w-full items-center justify-between bg-[#14161a]/75 px-2.5 py-1.5 text-[9px] font-bold uppercase tracking-[0.12em] text-[#c9d0d6] hover:text-[#f7f7f1]"
+            className="flex h-8 w-full items-center justify-between bg-[#14161a]/75 px-3 text-[9px] font-bold uppercase tracking-[0.12em] text-[#c9d0d6] hover:text-[#f7f7f1]"
           >
             <span>
               {openSections.materials ? "▾ " : "▸ "}
               {t.viewport.outlinerMaterials}
             </span>
-            <span className="text-[#6f7780]">{materials.length}</span>
+            <span className="text-[#8b949e] tabular-nums">{materials.length}</span>
           </button>
 
           {openSections.materials && (
             <div className="divide-y divide-[#c9d0d6]/8">
               {materials.length === 0 ? (
-                <p className="px-2.5 py-2 text-[9px] text-[#6f7780]">{t.viewport.outlinerEmpty}</p>
+                <p className="px-3 py-2 text-[9px] text-[#6f7780]">{t.viewport.outlinerEmpty}</p>
               ) : (
                 materials.map((mat) => {
+                  const isSelected = selectedMaterialUuid === mat.uuid;
                   const hasTexIssue = mat.textures.some((tx) => (tx.width > 0 && !tx.isPoT) || tx.isOver4K);
                   return (
                     <button
                       key={mat.uuid}
                       type="button"
                       onClick={() => onSelectMaterial?.(mat.uuid)}
-                      className="flex w-full items-center justify-between gap-1.5 px-2.5 py-1.5 text-left hover:bg-white/5"
+                      className={`flex w-full items-center justify-between gap-1.5 border-l-2 px-2.5 py-1.5 text-left transition-colors ${
+                        isSelected
+                          ? "border-l-[#c7ff2e] bg-[#c7ff2e]/12"
+                          : "border-l-transparent hover:bg-white/5"
+                      }`}
                       title={mat.name}
                     >
                       <span className="flex min-w-0 items-center gap-1.5">
@@ -256,10 +265,18 @@ export default function ViewportOutlinerPanel({
                           className={`h-2 w-2 shrink-0 rounded-full border ${
                             hasTexIssue
                               ? "border-[#f59e0b] bg-[#f59e0b]/40"
-                              : "border-[#60a5fa] bg-[#60a5fa]/30"
+                              : isSelected
+                                ? "border-[#c7ff2e] bg-[#c7ff2e]/40"
+                                : "border-[#60a5fa] bg-[#60a5fa]/30"
                           }`}
                         />
-                        <span className="truncate text-[#c9d0d6]">{mat.name}</span>
+                        <span
+                          className={`truncate ${
+                            isSelected ? "font-bold text-[#c7ff2e]" : "text-[#c9d0d6]"
+                          }`}
+                        >
+                          {mat.name}
+                        </span>
                       </span>
                       {mat.hasNormalMap && (
                         <span className="shrink-0 bg-[#60a5fa]/15 px-1 text-[8px] font-bold text-[#93c5fd]">
@@ -279,21 +296,22 @@ export default function ViewportOutlinerPanel({
           <button
             type="button"
             onClick={() => toggleSection("bones")}
-            className="flex w-full items-center justify-between bg-[#14161a]/75 px-2.5 py-1.5 text-[9px] font-bold uppercase tracking-[0.12em] text-[#c9d0d6] hover:text-[#f7f7f1]"
+            className="flex h-8 w-full items-center justify-between bg-[#14161a]/75 px-3 text-[9px] font-bold uppercase tracking-[0.12em] text-[#c9d0d6] hover:text-[#f7f7f1]"
           >
             <span>
               {openSections.bones ? "▾ " : "▸ "}
               {t.viewport.outlinerBones}
             </span>
-            <span className="text-[#6f7780]">{bones.length}</span>
+            <span className="text-[#8b949e] tabular-nums">{bones.length}</span>
           </button>
 
           {openSections.bones && (
             <div className="divide-y divide-[#c9d0d6]/8">
               {bones.length === 0 ? (
-                <p className="px-2.5 py-2 text-[9px] text-[#6f7780]">{t.viewport.outlinerEmpty}</p>
+                <p className="px-3 py-2 text-[9px] text-[#6f7780]">{t.viewport.outlinerEmpty}</p>
               ) : (
                 bones.map((bone) => {
+                  const isSelected = selectedBoneUuid === bone.uuid;
                   const hasFlag =
                     bone.isArmatureRoot ||
                     bone.isLeafEnd ||
@@ -305,17 +323,25 @@ export default function ViewportOutlinerPanel({
                       type="button"
                       onClick={() => onSelectBone?.(bone.uuid)}
                       style={{ paddingLeft: `${Math.min(bone.depth, 5) * 8 + 10}px` }}
-                      className="flex w-full items-center justify-between gap-1 py-1 pr-2 text-left hover:bg-white/5"
+                      className={`flex w-full items-center justify-between gap-1 border-l-2 py-1.5 pr-2.5 text-left transition-colors ${
+                        isSelected
+                          ? "border-l-[#c7ff2e] bg-[#c7ff2e]/12"
+                          : "border-l-transparent hover:bg-white/5"
+                      }`}
                       title={bone.name}
                     >
                       <span
                         className={`truncate ${
-                          hasFlag ? "font-bold text-[#fcd34d]" : "text-[#c9d0d6]"
+                          isSelected
+                            ? "font-bold text-[#c7ff2e]"
+                            : hasFlag
+                              ? "font-bold text-[#fcd34d]"
+                              : "text-[#c9d0d6]"
                         }`}
                       >
                         {bone.name}
                       </span>
-                      {hasFlag && <span className="shrink-0 text-[8px] text-[#f59e0b]">!</span>}
+                      {hasFlag && <span className="shrink-0 text-[8px] font-bold text-[#f59e0b]">!</span>}
                     </button>
                   );
                 })

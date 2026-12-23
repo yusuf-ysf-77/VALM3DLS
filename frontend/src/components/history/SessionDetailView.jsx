@@ -92,8 +92,7 @@ export default function SessionDetailView() {
                 {t.history.lockedEyebrow}
               </p>
               <h1
-                key={`sd-locked-${lang}`}
-                data-text-slow-chars
+                data-text-reveal
                 className="font-display mt-1 text-3xl font-extrabold uppercase"
               >
                 {t.history.lockedTitle}
@@ -149,8 +148,7 @@ export default function SessionDetailView() {
                 {t.history.detailNotFoundEyebrow}
               </p>
               <h1
-                key={`sd-404-${lang}`}
-                data-text-slow-chars
+                data-text-reveal
                 className="font-display mt-1 break-all text-3xl font-extrabold uppercase"
               >
                 {t.history.detailNotFoundTitle} ({id})
@@ -192,13 +190,9 @@ export default function SessionDetailView() {
       <div className="relative z-10 mx-auto max-w-7xl space-y-6 px-4 sm:px-8">
         <header
           data-scroll-reveal
-          data-scroll-stagger
           className="dossier-frame grid grid-cols-1 lg:grid-cols-12"
         >
-          <div
-            data-scroll-item
-            className="flex flex-col justify-between p-6 sm:p-7 lg:col-span-8"
-          >
+          <div className="flex flex-col justify-between p-6 sm:p-7 lg:col-span-8">
             <div className="flex flex-wrap items-center gap-2 font-mono text-[11px] text-[#6f7780]">
               <Link
                 href="/history"
@@ -211,8 +205,7 @@ export default function SessionDetailView() {
               <span className="break-all font-semibold text-[#c9d0d6]">{session.id}</span>
             </div>
             <h1
-              key={`${session.id}-${lang}`}
-              data-text-slow-chars
+              data-text-reveal
               className="font-display mt-3 break-all text-4xl font-extrabold uppercase leading-[0.94] tracking-[0.01em] text-[#f7f7f1] sm:text-5xl"
             >
               {session.fileName}
@@ -228,10 +221,7 @@ export default function SessionDetailView() {
             </div>
           </div>
 
-          <div
-            data-scroll-item
-            className="flex flex-col justify-between border-t border-[#0a0a0a] bg-[#c7ff2e] p-6 text-[#0a0a0a] lg:col-span-4 lg:border-l lg:border-t-0"
-          >
+          <div className="flex flex-col justify-between border-t border-[#0a0a0a] bg-[#c7ff2e] p-6 text-[#0a0a0a] lg:col-span-4 lg:border-l lg:border-t-0">
             <div className="flex items-center justify-between font-mono text-[10px] font-bold uppercase tracking-[0.16em]">
               <span>{lang === "en" ? "AUDIT DETAIL // FC-65" : "DETAIL LAPORAN // FC-65"}</span>
               <CornerArrowMark size={22} className="text-[#0a0a0a]" />

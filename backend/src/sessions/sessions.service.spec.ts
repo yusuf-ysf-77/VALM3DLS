@@ -3,7 +3,7 @@ import { FileFormat, NormalConvention, ValidationStatus } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { SessionsService } from './sessions.service';
 
-describe('SessionsService — Rolling Limit 10 Sesi per Akun', () => {
+describe('SessionsService — Rolling Limit 50 Sesi per Akun', () => {
   const USER_A = '11111111-1111-4111-8111-111111111111';
   const USER_B = '22222222-2222-4222-8222-222222222222';
   const PROFILE_ID = '33333333-3333-4333-8333-333333333333';
@@ -21,7 +21,7 @@ describe('SessionsService — Rolling Limit 10 Sesi per Akun', () => {
     isActive: true,
   };
 
-  it('menyimpan sesi ke-11 otomatis menghapus sesi paling lama milik user A tanpa menyentuh sesi user B', async () => {
+  it('menyimpan sesi ke-51 otomatis menghapus sesi paling lama milik user A tanpa menyentuh sesi user B', async () => {
     interface StoredSession {
       id: string;
       userId: string;
@@ -118,13 +118,13 @@ describe('SessionsService — Rolling Limit 10 Sesi per Akun', () => {
     } as unknown as PrismaService;
 
     const config = {
-      get: jest.fn((key: string) => (key === 'MAX_HISTORY_PER_USER' ? '10' : undefined)),
+      get: jest.fn((key: string) => (key === 'MAX_HISTORY_PER_USER' ? '50' : undefined)),
     } as unknown as ConfigService;
 
     const service = new SessionsService(prisma, config);
 
     let lastResponse: Awaited<ReturnType<SessionsService['create']>> | null = null;
-    for (let i = 1; i <= 11; i += 1) {
+    for (let i = 1; i <= 51; i += 1) {
       lastResponse = await service.create(
         {
           profileCode: 'BLENDER_TO_UE5',
@@ -143,14 +143,14 @@ describe('SessionsService — Rolling Limit 10 Sesi per Akun', () => {
       );
     }
 
-    expect(lastResponse?.historyCount).toBe(10);
-    expect(lastResponse?.historyLimit).toBe(10);
+    expect(lastResponse?.historyCount).toBe(50);
+    expect(lastResponse?.historyLimit).toBe(50);
     expect(lastResponse?.prunedOldestCount).toBe(1);
 
     const userASessions = await service.findAll({}, USER_A);
-    expect(userASessions).toHaveLength(10);
-    expect(userASessions[0].fileName).toBe('asset_11.glb');
-    expect(userASessions[9].fileName).toBe('asset_02.glb');
+    expect(userASessions).toHaveLength(50);
+    expect(userASessions[0].fileName).toBe('asset_51.glb');
+    expect(userASessions[49].fileName).toBe('asset_02.glb');
     expect(userASessions.some((s) => s.fileName === 'asset_01.glb')).toBe(false);
 
     // User B's session must remain untouched

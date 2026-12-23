@@ -1,5 +1,5 @@
 // Prisma Schema — Sistem Validasi Aset 3D Lintas-Software (Forward Chaining)
-// Target Database: PostgreSQL 16 (Docker Desktop)
+// Target Database: PostgreSQL 16 (Native Windows)
 
 generator client {
   provider = "prisma-client-js"

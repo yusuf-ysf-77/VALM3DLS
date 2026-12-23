@@ -32,7 +32,7 @@ export default function AuthModal() {
   const [authConfig, setAuthConfig] = useState({
     googleEnabled: false,
     googleClientId: null,
-    maxHistoryPerUser: 10,
+    maxHistoryPerUser: 50,
   });
 
   const googleBtnHostRef = useRef(null);
@@ -80,7 +80,7 @@ export default function AuthModal() {
           setAuthConfig({
             googleEnabled: Boolean(cfg.googleEnabled),
             googleClientId: cfg.googleClientId || null,
-            maxHistoryPerUser: Number(cfg.maxHistoryPerUser || 10),
+            maxHistoryPerUser: Number(cfg.maxHistoryPerUser || 50),
           });
         }
       } catch {
@@ -88,7 +88,7 @@ export default function AuthModal() {
           setAuthConfig({
             googleEnabled: false,
             googleClientId: null,
-            maxHistoryPerUser: 10,
+            maxHistoryPerUser: 50,
           });
         }
       }

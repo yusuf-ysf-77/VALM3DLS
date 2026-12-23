@@ -73,6 +73,25 @@ html.lenis.lenis-stopped {
   overflow: auto !important;
 }
 
+/* Native browser fullscreen guard for the 3D Inspection Viewport (avoids backdrop-filter / margin glitches on exit) */
+[data-viewport-root]:fullscreen,
+[data-viewport-root]:-webkit-full-screen {
+  width: 100vw !important;
+  height: 100vh !important;
+  max-width: none !important;
+  max-height: none !important;
+  margin: 0 !important;
+  border: 0 !important;
+  background-color: #0a0a0a !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+
+[data-viewport-root]:fullscreen::after,
+[data-viewport-root]:-webkit-full-screen::after {
+  display: none !important;
+}
+
 body {
   background-color: #0a0a0a;
   color: #f7f7f1;
